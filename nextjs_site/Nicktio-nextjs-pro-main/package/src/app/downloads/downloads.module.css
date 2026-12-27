@@ -1,0 +1,84 @@
+.fileRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 12px 0;
+  font-size: .875rem;
+}
+
+.fileFormats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: min(20rem, 100%);
+}
+
+.fileFormat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border, #d6e0ee);
+  border-radius: 8px;
+  color: var(--color-primary);
+  font-size: .8125rem;
+  font-weight: 650;
+}
+
+.fileFormat:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 639px) {
+  .fileFormats {
+    width: 100%;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  .page :global(.reactenz-featured-download) footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.page :global(.reactenz-download-disclosure) > summary h2 {
+  font-size: 1.375rem !important;
+  line-height: 1.25 !important;
+  letter-spacing: -.02em;
+}
+
+.page h3 {
+  font-size: 1.125rem !important;
+  line-height: 1.35 !important;
+  letter-spacing: -.015em;
+}
+
+.page :global(.reactenz-download-disclosure) > summary:focus-visible {
+  outline: 2px solid #1c69d4;
+  outline-offset: -3px;
+}
+
+.page :global(.reactenz-download-disclosure) > summary svg {
+  flex: 0 0 22px;
+}
+
+@media (max-width: 767px) {
+  .page :global(.reactenz-download-disclosure) > summary > span {
+    gap: 4px;
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page :global(.reactenz-download-disclosure) > summary svg,
+  .page :global(.reactenz-download-disclosure-body) {
+    animation: none;
+    transition: none;
+  }
+}

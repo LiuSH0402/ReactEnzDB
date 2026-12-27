@@ -11,6 +11,7 @@ import sqlite3
 import sys
 import time
 import xml.etree.ElementTree as ET
+from functools import lru_cache
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -466,6 +467,96 @@ def candidate_evidence_type(fields: dict[str, Any], exact_score: float) -> str:
     return "E4_host_annotation_with_publication"
 
 
+def apply_aldh1a1_field_review(candidate: dict[str, Any]) -> None:
+    """Keep the original public ID; scope this field review to the human construct."""
+    if (candidate["pmid"], candidate["candidate_id"]) != ("23220587", "XC599426ff1900a99d35fc"):
+        return
+    candidate.update(host_id="EHb8825a8bbf91453c", host_name="Escherichia coli C41(DE3)",
+                     host_match_text="Escherichia coli C41(DE3)", strain_or_cell_line="C41(DE3)", tag="")
+    details = json.loads(candidate["mapping_details_json"])
+    details["field_review_20261205"] = {
+        "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3602353/",
+        "locator": "Methods, production and purification of wild type and mutated RALDHs, ALDH1A1 and preceding ALDH1A2 paragraphs",
+        "host": "Human ALDH1A1 expression explicitly assigned to C41(DE3).",
+        "tag": "Not reported for human ALDH1A1. The N-terminal His tag is assigned to rat ALDH1A2.",
+    }
+    candidate["mapping_details_json"] = json.dumps(details, ensure_ascii=False)
+
+
+def apply_aldh1a1_outcome_correction(candidate: dict[str, Any]) -> None:
+    """Correct one extraction without certifying the construct or its linked reactions."""
+    if (candidate["pmid"], candidate["candidate_id"]) != ("23220587", "XC599426ff1900a99d35fc"):
+        return
+    if candidate["curation_status"] != "auto_extracted_pending_review":
+        return
+    details = json.loads(candidate["mapping_details_json"])
+    details["field_correction_20261219"] = {
+        "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3602353/",
+        "time_locator": "Section 2.2, human ALDH1A1 paragraph and cross-reference to preceding conditions",
+        "time_scope": "16 h is the culture duration referenced by the human ALDH1A1 expression statement in section 2.2. No separate post-induction interval is asserted. The previous 1 h refers to centrifugation.",
+        "activity_locator": "Section 3.1, Table 1, wild-type ALDH1A1 column",
+        "activity_scope": "Activity of purified wild-type human ALDH1A1 on retinal and decanal. No acetaldehyde result in this table. No inference for any linked reaction or variant.",
+        "method": "AI-assisted source correction pending human review",
+    }
+    candidate.update(expression_time_text="16 h", activity="active",
+                     success_interpretation="successful_active",
+                     evidence_type_candidate="E2_reported_construct_scope_unresolved",
+                     mapping_details_json=json.dumps(details, ensure_ascii=False))
+
+
+@lru_cache(maxsize=1)
+def _time_errata_20261219() -> dict[str, list[str]]:
+    path = ROOT / "maintenance/expression_minutes_20261219/errata.json"
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def apply_time_erratum_20261219(candidate: dict[str, Any], text_sha: str) -> None:
+    """Replay field-only errata on the same source, host, span and old literal."""
+    change = _time_errata_20261219().get(candidate["candidate_id"])
+    if not change:
+        return
+    pmid, fingerprint, old, new, host_id, span = change
+    if (candidate["pmid"], text_sha, candidate["expression_time_text"],
+            candidate["host_id"], candidate["primary_span_id"]) == (
+            pmid, fingerprint, old, host_id, span):
+        candidate["expression_time_text"] = new
+
+
+@lru_cache(maxsize=1)
+def _condition_errata_20261219() -> dict[str, Any]:
+    path = ROOT / "maintenance/expression_fields_20261219/errata.json"
+    if not path.is_file():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def _recheck707_errata_20261219() -> dict[str, Any]:
+    path = ROOT / "maintenance/recheck707_20261219/errata.json"
+    if not path.is_file():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def apply_condition_errata_20261219(candidate: dict[str, Any], text_sha: str) -> None:
+    """Replay only changes to the same two original field literals on matching records."""
+    for ledger in (_condition_errata_20261219(), _recheck707_errata_20261219()):
+        _apply_condition_entry(candidate, text_sha, ledger.get(candidate["candidate_id"]))
+
+
+def _apply_condition_entry(candidate: dict[str, Any], text_sha: str, entry: dict[str, Any] | None) -> None:
+    if not entry or (
+        candidate["pmid"], text_sha, candidate["host_id"], candidate["primary_span_id"]
+    ) != (entry["pmid"], entry["sha"], entry["host"], entry["span"]):
+        return
+    for key in ("expression_time_text", "expression_temperature_c"):
+        change = entry["fields"].get(key)
+        if change and candidate[key] == change[0]:
+            candidate[key] = change[1]
+
+
 def extract_candidates(
     document: dict[str, str], paragraphs: list[dict[str, Any]], mapping_rows: list[dict[str, Any]]
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
@@ -571,6 +662,8 @@ def extract_candidates(
             "mapping_details_json": json.dumps(mapping_details, ensure_ascii=False),
             "extraction_version": VERSION, "created_at": created_at,
         }
+        apply_aldh1a1_field_review(candidate)
+        apply_aldh1a1_outcome_correction(candidate)
         candidates.append(candidate)
         link_rows = exact_rows if exact_rows else rows
         for index, row in enumerate(link_rows):
@@ -700,6 +793,9 @@ def main() -> int:
             links: list[dict[str, Any]] = []
             if extraction_status == "text_extracted":
                 candidates, spans, links = extract_candidates(document, paragraphs, mappings.get(document["pmid"], []))
+                for candidate in candidates:
+                    apply_time_erratum_20261219(candidate, text_sha)
+                    apply_condition_errata_20261219(candidate, text_sha)
                 extraction_status = "candidate_extracted" if candidates else "no_expression_candidate"
             doc_row = {
                 "document_id": doc_id, "pmid": document["pmid"], "doi": document["doi"],

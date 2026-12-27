@@ -171,8 +171,14 @@ class SubNetXEngine:
         started = time.monotonic()
         target_compound = self.resolve_target(target)
         target_id = target_compound["compound_id"]
+        target_in_host = target_id in self.host_ids
         max_path_length = 24
-        paths, precursors = self.shortest_paths(target_id, path_count, max_path_length)
+        if target_in_host:
+            # Model membership needs no additional graph reaction. Keep the
+            # target itself instead of searching for unnecessary alternatives.
+            paths, precursors = [[target_id]], [(target_id, 1.0)]
+        else:
+            paths, precursors = self.shortest_paths(target_id, path_count, max_path_length)
         if not paths:
             raise ValueError(json.dumps({"message": "No bounded path from the selected E. coli precursors to this target was found."}))
 
@@ -216,7 +222,10 @@ class SubNetXEngine:
                 break
 
         annotations = {edge: self.edge_reactions(edge[0], edge[1], 1) for edge in sorted(selected_edges)}
-        nodes = sorted({node for edge in selected_edges for node in edge})
+        nodes = sorted(
+            {node for path in paths for node in path}
+            | {node for edge in selected_edges for node in edge}
+        )
         compounds = {compound_id: self.compound(compound_id) for compound_id in nodes}
         unresolved = sorted({
             boundary
@@ -230,6 +239,7 @@ class SubNetXEngine:
             "tool": "subnetx",
             "mode": "bounded_candidate_subnetwork_extraction",
             "target": target_compound,
+            "target_in_host": target_in_host,
             "host": "Escherichia coli",
             "selected_precursors": [
                 {**(self.compound(compound_id) or {"compound_id": compound_id}), "similarity": similarity}

@@ -1,0 +1,21 @@
+Source	Data used	Version or identifier	URL
+RDBSB	Reactions, enzymes and associations	Upstream release not recorded	https://www.biosino.org/rdbsb/
+BRENDA	Kinetics and enzyme properties	API release not recorded	https://www.brenda-enzymes.org/
+SABIO-RK	Kinetic entries and assay conditions	Individual kinetic-law entry IDs	https://sabiork.h-its.org/
+Rhea (initial batch)	Reaction standardization	Release 141	https://ftp.expasy.org/databases/rhea/
+Rhea (expansion)	Additional reactions and linked enzymes	Release 142	https://ftp.expasy.org/databases/rhea/
+UniProt (expansion)	Sequences, annotations and Rhea links	2026_03	https://rest.uniprot.org/uniprotkb/stream
+UniProt (kinetics)	Biophysical and biochemical annotations	2026_04	https://rest.uniprot.org/uniprotkb/search
+UniProt (targeted checks)	Protein identity and parameter sources	2026_04	https://rest.uniprot.org/uniprotkb/search
+ChEBI (flat files)	Chemical entities and identifiers	Release 253	https://ftp.ebi.ac.uk/pub/databases/chebi/flat_files/
+ChEBI (via Rhea)	Names and SMILES mappings	Rhea 142 files (separate ChEBI release not recorded)	https://ftp.expasy.org/databases/rhea/tsv/
+PubChem	Compound identifiers and properties	Individual CID/API responses	https://pubchem.ncbi.nlm.nih.gov/
+AlphaFold DB	Predicted-structure mappings	Model-specific versions, including 1 and 6	https://alphafold.ebi.ac.uk/
+ENA / dbfetch	Coding sequences	Sequence accession.version	https://www.ebi.ac.uk/ena/browser/home
+PDB / PDBe	Experimental-structure mappings	Individual PDB IDs	https://www.ebi.ac.uk/pdbe/
+MetaCyc	Inherited records and cross-references	Upstream release not verified	https://metacyc.org/
+KEGG	Reaction and pathway cross-references	Upstream release not verified	https://www.kegg.jp/
+MetaNetX / MNXref	Reaction-standardization reference	4.5	https://www.metanetx.org/
+EnzymeMap	Reaction-standardization reference	Commit c91578856f11	https://github.com/hesther/enzymemap/tree/c91578856f11312d7941b290f8b773eb41b54973
+PubMed / PMC / publishers	Expression candidates and literature checks	Individual PMID, PMCID or DOI	https://pubmed.ncbi.nlm.nih.gov/
+BiGG / BioModels / author sources	Fixed host metabolic models	Model-specific versions (Table S3)	https://bigg.ucsd.edu/

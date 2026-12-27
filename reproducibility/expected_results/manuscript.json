@@ -1,0 +1,59 @@
+{
+  "S1": {
+    "Reactions": 23598,
+    "Enzyme records": 159987,
+    "Reaction–enzyme associations": 249032,
+    "Compounds": 13920,
+    "Compound–reaction associations": 106549,
+    "Reactions linked to at least one enzyme": 21193,
+    "Enzyme records linked to at least one reaction": 155428,
+    "Compounds with SMILES": 13891,
+    "Enzyme records with sequences": 159982,
+    "Enzyme records mapped to UniProt": 154982,
+    "Enzyme records mapped to PDB": 1612,
+    "Enzyme records mapped to AlphaFold": 150550,
+    "Kinetic parameter records": 89840,
+    "Enzyme records with kinetic parameters": 12667,
+    "Reactions with 0 linked enzymes": 2405,
+    "Reactions with 1 linked enzyme": 9355,
+    "Reactions with 2–5 linked enzymes": 6695,
+    "Reactions with 6–10 linked enzymes": 2663,
+    "Reactions with ≥11 linked enzymes": 2480,
+    "Distinct expression candidate records": 3341,
+    "Host model versions": 30
+  },
+  "S2": {
+    "Expression host": 3340,
+    "Strain or cell line": 2417,
+    "Vector": 1568,
+    "Promoter": 153,
+    "Tag": 709,
+    "Inducer": 1019,
+    "Expression temperature": 693,
+    "Expression time": 918,
+    "Cofactor supplementation": 372,
+    "Expression detected": 3339,
+    "Solubility": 489,
+    "Activity": 516,
+    "Purification": 1533,
+    "Yield text": 129,
+    "Negative-result text": 129
+  },
+  "expression_publications": 2987,
+  "expression_enzymes": 2694,
+  "expression_rows": 14869,
+  "host_matches": 5474,
+  "mapped_reactions": 897,
+  "mapped_models": 24,
+  "kinetics_by_scope": [
+    4724,
+    85116
+  ],
+  "S5_counts": [
+    3,
+    14,
+    11,
+    12,
+    7
+  ]
+}

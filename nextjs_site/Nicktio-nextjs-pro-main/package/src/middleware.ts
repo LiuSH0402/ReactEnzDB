@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { rateLimitClientKey } from "@/lib/rateLimitClientKey.mjs";
 
 type Bucket = { count: number; resetAt: number };
 
@@ -7,11 +8,10 @@ const MAX_REQUESTS = 120;
 const buckets = new Map<string, Bucket>();
 
 export function middleware(request: NextRequest) {
-  if (request.nextUrl.pathname.endsWith("/release-file")) return NextResponse.next();
+  if (request.nextUrl.pathname === "/api/reactenzdb/release-file") return NextResponse.next();
 
   const now = Date.now();
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const key = forwarded || request.headers.get("x-real-ip") || "local";
+  const key = rateLimitClientKey(request);
   const current = buckets.get(key);
   const bucket = !current || current.resetAt <= now ? { count: 0, resetAt: now + WINDOW_MS } : current;
   bucket.count += 1;
@@ -39,7 +39,20 @@ export function middleware(request: NextRequest) {
     );
   }
 
-  const response = NextResponse.next();
+  const prefix = "/api/reactenzdb/historical/";
+  const historical = request.nextUrl.pathname.startsWith(prefix);
+  const forwarded = new Headers(request.headers);
+  forwarded.set("x-reactenzdb-record-ids", historical ? "historical" : "public");
+  const options = { request: { headers: forwarded } };
+  const target = request.nextUrl.clone();
+  if (historical) {
+    const resource = target.pathname.slice(prefix.length);
+    if (!/^(?:reactions|enzymes|relations|organisms|chassis|hosts|pathway|candidate-set|candidate-diversity|sequence-clusters|expression-evidence|model-ready|export|pathway-export|host-context-preview)(?:\/|$)/.test(resource)) {
+      return NextResponse.json({ error: "Unknown historical endpoint." }, { status: 404 });
+    }
+    target.pathname = "/api/reactenzdb/" + resource;
+  }
+  const response = historical ? NextResponse.rewrite(target, options) : NextResponse.next(options);
   response.headers.set("X-RateLimit-Limit", String(MAX_REQUESTS));
   response.headers.set("X-RateLimit-Remaining", String(remaining));
   response.headers.set("X-RateLimit-Reset", String(Math.ceil(bucket.resetAt / 1000)));

@@ -3,7 +3,25 @@ import { StatMap } from "@/lib/reactenzdb";
 import { coreReleaseMetricMap } from "@/lib/releaseMetrics";
 import { getHostRegistryPreview } from "@/lib/hostRegistryPreview";
 
-function MapIcon({ kind }: { kind: "reaction" | "enzyme" | "host" }) {
+function MapIcon({ kind }: { kind: "reaction" | "enzyme" | "host" | "association" }) {
+  if (kind === "association") {
+    return (
+      <svg className="rdb-association-diagram" viewBox="0 0 240 64" fill="none" aria-hidden="true">
+        <g stroke="#75a5d4" strokeWidth="1.5" strokeLinecap="round">
+          <path d="M31 16h20c23 0 24 16 48 16h39c19 0 22-20 44-20h27" />
+          <path d="M31 48h20c23 0 24-16 48-16m39 0h71m-71 0c19 0 22 20 44 20h27" />
+        </g>
+        <g stroke="#a0c7f6" strokeWidth="2" fill="#203851" strokeLinejoin="round">
+          <path d="m12 16 5-9h10l5 9-5 9H17zM12 48l5-9h10l5 9-5 9H17z" />
+        </g>
+        {[12, 32, 52].map(y => (
+          <g key={y} transform={`translate(209 ${y})`} stroke="#82ccc9" strokeWidth="1.8" strokeLinecap="round">
+            <path d="M0-6c11-4 6 15 19 10M0-2c11-4 6 15 19 10M4-3l3 2m2 2 3 2m2 2 3 1" />
+          </g>
+        ))}
+      </svg>
+    );
+  }
   if (kind === "reaction") {
     return (
       <svg viewBox="0 0 104 104" fill="none" aria-hidden="true">
@@ -70,11 +88,13 @@ export default function DatabaseMap({ stats }: { stats: StatMap }) {
           <strong>{hostCount.toLocaleString()}</strong>
           <span>{hostLabel} <i aria-hidden="true">↗</i></span>
         </Link>
-        <p><strong>{value("source_organisms")}</strong><span>Source organisms</span></p>
-        <p><strong>{value("kinetics")}</strong><span>Kinetic records</span></p>
-        <p><strong>{value("chassis_labels")}</strong><span>Chassis annotations</span></p>
+        <Link className="rdb-association-row" href="/relations">
+          <MapIcon kind="association" />
+          <em className="rdb-map-kicker">Association</em>
+          <strong>{value("reaction_enzyme_pairs")}</strong>
+          <span>Reaction–enzyme associations <i aria-hidden="true">↗</i></span>
+        </Link>
       </div>
-      <figcaption>From a reaction to enzyme evidence, then to host-model context.</figcaption>
     </figure>
   );
 }

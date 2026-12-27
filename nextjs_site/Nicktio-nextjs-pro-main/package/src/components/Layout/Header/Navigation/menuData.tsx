@@ -1,20 +1,10 @@
-import { HeaderItem } from "../../../../types/menu";
+import type { HeaderItem } from "../../../../types/menu";
+import { primaryNavigation } from "@/lib/siteNavigation";
 
-export const headerData: HeaderItem[] = [
-  { label: "Home", href: "/" },
-  { label: "Search", href: "/search" },
-  { label: "Browse", href: "/browse" },
-  { label: "Tools", href: "/tools" },
-  {
-    label: "Resources",
-    href: "#",
-    submenu: [
-      { label: "Downloads", href: "/downloads" },
-      { label: "API documentation", href: "/documentation/api" },
-      { label: "Methodology and QA", href: "/methodology" },
-      { label: "Maintenance", href: "/maintenance" },
-    ],
-  },
-  { label: "Help", href: "/help" },
-  { label: "About", href: "/about" },
-];
+export const headerData: HeaderItem[] = primaryNavigation.map((item) => ({
+  label: item.label,
+  href: item.href,
+  ...(item.children ? {
+    submenu: item.children.map(({ label, href }) => ({ label, href })),
+  } : {}),
+}));

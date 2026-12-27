@@ -24,7 +24,7 @@ export default function StatsGrid({ stats }: { stats: StatMap }) {
   const enzymes = metrics.get("enzymes")?.value ?? 0;
   const organisms = metrics.get("source_organisms")?.value ?? 0;
   const chassis = metrics.get("chassis_labels")?.value ?? 0;
-  const kinetics = metrics.get("kinetics")?.value ?? 0;
+  const kinetics = metrics.get("kinetic_source_annotations")?.value ?? 0;
   const hostCount = getHostRegistryPreview()?.length ?? 0;
 
   return (
@@ -116,14 +116,14 @@ export default function StatsGrid({ stats }: { stats: StatMap }) {
               <span>chassis annotations</span>
             </div>
             <div className="reactenz-host-models">
-              <p>{hostCount ? <><strong>{hostCount}</strong> host-model candidates</> : "Host-model candidates (staging preview)"}</p>
+              <p>{hostCount ? <><strong>{hostCount}</strong> host-model candidates</> : "Host-model candidates"}</p>
             </div>
           </div>
 
           <ul className="reactenz-evidence-stack">
-            <li><span>Kinetic records</span><small>{format(kinetics)}</small></li>
+            <li><span>Kinetic source annotations</span><small>{format(kinetics)}</small></li>
             <li><span>Expression evidence</span><small>candidate</small></li>
-            <li><span>Host-model context</span><small>staging</small></li>
+            <li><span>Host-model context</span><small>source models</small></li>
           </ul>
         </section>
       </div>

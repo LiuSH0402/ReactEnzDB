@@ -1,4 +1,3 @@
-import { releasePath } from "@/lib/paths";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -15,7 +14,7 @@ export type ReleaseGovernance = {
 
 export function getReleaseGovernance(): ReleaseGovernance | null {
   try {
-    const file = releasePath("PUBLIC_RELEASE_GOVERNANCE.json");
+    const file = path.resolve(process.cwd(), "../../../web_release/PUBLIC_RELEASE_GOVERNANCE.json");
     const data = JSON.parse(fs.readFileSync(file, "utf-8"));
     if (typeof data.snapshot_id !== "string" || !data.licence || !data.transport || !data.long_term_archive) return null;
     return data as ReleaseGovernance;

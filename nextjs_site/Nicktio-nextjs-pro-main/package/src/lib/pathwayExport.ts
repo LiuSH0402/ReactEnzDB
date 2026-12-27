@@ -1,11 +1,10 @@
-import { releasePath } from "@/lib/paths";
 import fs from "node:fs";
 import path from "node:path";
 import { querySqlite } from "@/lib/sqlite";
 import { QUALITY_SEMANTICS } from "@/lib/qualitySemantics";
 
-const MODEL_READY_DB_PATH = releasePath("model_ready_dataset.sqlite");
-const HOST_CONTEXT_DB_PATH = releasePath("host_context_chassis.sqlite");
+const MODEL_READY_DB_PATH = path.resolve(process.cwd(), "../../../web_release/model_ready_dataset.sqlite");
+const HOST_CONTEXT_DB_PATH = path.resolve(process.cwd(), "../../../web_release/host_context_chassis.sqlite");
 
 function sqlString(value: string): string {
   return `'${value.replaceAll("'", "''")}'`;

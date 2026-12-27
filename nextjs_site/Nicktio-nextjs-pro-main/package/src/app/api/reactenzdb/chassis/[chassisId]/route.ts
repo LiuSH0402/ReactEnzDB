@@ -31,8 +31,8 @@ export async function GET(request: Request, context: RouteContext) {
 
     const data: Record<string, unknown> = { chassis };
     if (hasInclude(includes, "records")) data.records = getChassisRecords(chassis.label, limit);
-    if (hasInclude(includes, "reactions")) data.reactions = searchReactions({ chassis: chassis.label, limit });
-    if (hasInclude(includes, "enzymes")) data.enzymes = searchEnzymes({ chassis: chassis.label, limit });
+    if (hasInclude(includes, "reactions")) data.reactions = searchReactions({ chassisId: chassis.reactenz_chassis_id, limit });
+    if (hasInclude(includes, "enzymes")) data.enzymes = searchEnzymes({ chassisId: chassis.reactenz_chassis_id, limit });
 
     return apiJson(data, {
       endpoint: "/api/reactenzdb/chassis/{id}",

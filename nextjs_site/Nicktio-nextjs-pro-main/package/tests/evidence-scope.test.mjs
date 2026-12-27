@@ -11,6 +11,7 @@ const ts = require("typescript");
 const site = path.resolve(import.meta.dirname, "..");
 const original = Module._resolveFilename;
 Module._resolveFilename = function(request, parent, ...args) {
+  if (request === "next/headers") return path.join(site, "tests/fixture-headers.cjs");
   if (request.startsWith("@/")) request = path.join(site, "src", request.slice(2));
   return original.call(this, request, parent, ...args);
 };
@@ -64,6 +65,17 @@ db.exec(`
     ('secondary','101',NULL,2021),('background','102',NULL,2022);
   INSERT INTO assay_conditions VALUES ('shared:condition','shared'),('background:condition','background');
 `);
+db.exec(`ALTER TABLE assertions ADD COLUMN duplicate_group_id TEXT;
+  ALTER TABLE assertions ADD COLUMN duplicate_group_member_count INTEGER DEFAULT 1;
+  UPDATE assertions SET duplicate_group_id=assertion_id;
+  INSERT INTO reaction_summary VALUES ('r2','R00002',301,301,0,0);`);
+const largeInsert = db.prepare(`INSERT INTO assertions(assertion_id,reaction_id,reactenz_reaction_id,primary_biopart_id,
+  evidence_class,evidence_rank,outcome_class,curation_status,is_canonical,has_quantitative_measurement,pmid_count,mapping_score,duplicate_group_id)
+  VALUES (?, 'r2','R00002','p1','same_reaction_identifier_evidence',2,'quantitative_activity','source_mapped',1,0,0,0,?)`);
+for (let n=0;n<301;n++) largeInsert.run(`large-${String(n).padStart(4,'0')}`,`group-${n}`);
+db.exec(`INSERT INTO measurements SELECT assertion_id||':m',assertion_id,'activity' FROM assertions WHERE reaction_id='r2';
+  INSERT INTO citations SELECT assertion_id,assertion_id,NULL,2024 FROM assertions WHERE reaction_id='r2';
+  INSERT INTO assay_conditions SELECT assertion_id||':condition',assertion_id FROM assertions WHERE reaction_id='r2';`);
 db.close();
 const lib = require("../src/lib/evidence-release.ts");
 after(() => {
@@ -131,4 +143,34 @@ test("unknown target remains a well-scoped empty response", () => {
   assert.equal(b.summary, null);
   assert.equal(b.pagination.total, 0);
   assert.equal(b.assertion_scope, "target_association");
+});
+
+test("complete downloads exhaust more than 250 rows and match the page union", () => {
+  const full = lib.getCompleteEvidenceBundle("reaction", "R00002");
+  assert.equal(full.assertions.length,301);
+  assert.equal(new Set(full.assertions.map(x=>x.assertion_id)).size,301);
+  assert.equal(full.counting.source_records,301);
+  assert.equal(full.counting.grouped_records,301);
+  assert.equal(full.counting.independent_experiments,null);
+  const pages=Array.from({length:11},(_,i)=>lib.getDetailEvidenceBundle("reaction","R00002",{evidencePage:String(i+1)}));
+  assert.deepEqual(pages.flatMap(x=>x.assertions.map(r=>r.assertion_id)),full.assertions.map(r=>r.assertion_id));
+  const tail=lib.getDetailEvidenceBundle("reaction","R00002",{evidencePage:"999999"});
+  assert.equal(tail.pagination.offset,300);assert.equal(tail.assertions.length,1);
+  assert.equal(lib.getCompleteEvidenceBundle("reaction","R00002",{parameter:"absent"}).assertions.length,0);
+  assert.equal(full.measurements.length,301);assert.equal(full.citations.length,301);assert.equal(full.assay_conditions.length,301);
+  const first=lib.getReactionEvidenceBundle('R00002',{limit:250});
+  assertRelated(first);assert.equal(first.measurements.length,250);assert.equal(first.citations.length,250);assert.equal(first.assay_conditions.length,250);
+});
+
+test("evidence downloads retain identities, review state and counts without private payloads", async () => {
+  const {evidenceDownloadResponse,evidenceExportRows}=require('../src/lib/evidenceExport.ts');
+  const full=lib.getCompleteEvidenceBundle('reaction','R00001');
+  full.assertions[0].proof_json='private fixture';
+  const rows=evidenceExportRows(full);
+  assert.equal(rows.length,3);assert.ok(!Object.hasOwn(rows[0],'proof_json'));
+  assert.equal(rows[0].is_canonical,1);assert.equal(rows[0].source_record_role,'representative');
+  const response=await evidenceDownloadResponse('reaction','R00002',{});
+  assert.equal(response.headers.get('X-Source-Records'),'301');
+  const text=await response.text();assert.equal(text.trim().split('\n').length,302);
+  assert.equal(response.headers.get('X-Evidence-Scope'),'target_association');
 });

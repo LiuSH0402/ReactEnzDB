@@ -1,3 +1,4 @@
+import ExpressionScopeNotice from "./ExpressionScopeNotice";
 import Link from "next/link";
 import Badge from "@/components/ReactEnz/Badge";
 import type { ExpressionArticleBundle, ExpressionCandidateRow } from "@/lib/expressionEvidence";
@@ -8,9 +9,9 @@ export function expressionTier(candidate: ExpressionCandidateRow): string {
 
 export function expressionTierLabel(tier: string): string {
   return ({
-    E1: "active + soluble + exact enzyme",
-    E2: "active + exact enzyme",
-    E3: "expressed/purified + exact enzyme",
+    E1: "activity + solubility reported; check construct scope",
+    E2: "activity reported; check construct scope",
+    E3: "expression/purification reported; check construct scope",
     E4: "host–paper annotation",
   } as Record<string, string>)[tier] ?? tier;
 }
@@ -40,7 +41,7 @@ export default function ExperimentalExpressionEvidence({
       <div className="border-l-2 border-border pl-5 dark:border-dark_border">
         <h3 className="text-20">{title}</h3>
         <p className="mt-2 text-sm leading-7 text-muted">
-          No machine-extracted experimental expression candidate is currently mapped to this record. Absence here means not yet mapped, not evidence of failed expression.
+          No experimental expression candidate is currently mapped to this record. Absence here means not yet mapped, not evidence of failed expression.
         </p>
         <Link className="mt-3 inline-flex text-sm font-black text-primary hover:underline" href="/expression-evidence">Open the evidence explorer</Link>
       </div>
@@ -52,10 +53,11 @@ export default function ExperimentalExpressionEvidence({
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h3 className="text-20">{title}</h3>
-          <p className="mt-1 text-sm text-muted">{bundles.reduce((sum, bundle) => sum + bundle.candidates.length, 0)} candidate evidence record{bundles.reduce((sum, bundle) => sum + bundle.candidates.length, 0) === 1 ? "" : "s"} from {bundles.length} source article{bundles.length === 1 ? "" : "s"}; pending human review.</p>
+          <p className="mt-1 text-sm text-muted">{bundles.reduce((sum, bundle) => sum + bundle.candidates.length, 0)} candidate evidence record{bundles.reduce((sum, bundle) => sum + bundle.candidates.length, 0) === 1 ? "" : "s"} from {bundles.length} source article{bundles.length === 1 ? "" : "s"}.</p>
         </div>
         <Link className="text-sm font-black text-primary hover:underline" href="/expression-evidence">Evidence explorer</Link>
       </div>
+      <ExpressionScopeNotice />
       <div className="divide-y divide-border border-y border-border dark:divide-dark_border dark:border-dark_border">
         {bundles.map((bundle) => {
           const best = bundle.candidates[0];
@@ -85,12 +87,8 @@ export default function ExperimentalExpressionEvidence({
                   <span>{bundle.candidates.length} mapped candidate{bundle.candidates.length === 1 ? "" : "s"}</span>
                 </div>
               </div>
-              <div className="flex items-center justify-between gap-5 text-left text-sm md:block md:text-right">
-                <div className="font-black text-primary">{best ? `${Math.round(best.confidence * 100)}%` : "—"}</div>
-                <div>
-                  <div className="mt-1 text-xs text-muted">extraction confidence</div>
-                  <div className="mt-2 text-xs font-black text-primary">View evidence <span aria-hidden="true">&rarr;</span></div>
-                </div>
+              <div className="self-center whitespace-nowrap text-xs font-black text-primary md:text-right">
+                View evidence <span aria-hidden="true">&rarr;</span>
               </div>
             </Link>
           );

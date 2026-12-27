@@ -34,9 +34,9 @@ export default function PlanningDatasetsPage() {
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_88%_20%,rgba(23,196,167,0.15),transparent_28%),linear-gradient(110deg,rgba(47,115,242,0.09),transparent_46%)]" />
         <div className="relative">
           <p className="reactenz-eyebrow">Downloadable datasets</p>
-          <h1>Biosynthesis planning data, kept in clear layers</h1>
+          <h1>Datasets for biosynthetic route planning</h1>
           <p className="reactenz-page-copy">
-            ReactEnzDB provides model-ready reaction data and enzyme-candidate features. External tool resources remain source-attributed and separate from the curated core.
+            ReactEnzDB provides model-ready reaction data and enzyme-candidate features. To predict precursors, <Link className="font-semibold text-primary underline" href="/tools">open the planning tools</Link>.
           </p>
         </div>
       </section>
@@ -49,8 +49,8 @@ export default function PlanningDatasetsPage() {
         </article>
         <article className="border-t-4 border-green bg-white px-1 py-6 dark:bg-darkmode">
           <p className="reactenz-eyebrow">Host context</p>
-          <h2 className="mt-2 text-[25px]">Staging host-model records</h2>
-          <p className="mt-3 text-sm leading-7 text-muted dark:text-white/60">Current host-model work lives under Hosts. It is a staging 30-model registry, not a curated-host catalog.</p>
+          <h2 className="mt-2 text-[25px]">Host-model records</h2>
+          <p className="mt-3 text-sm leading-7 text-muted dark:text-white/60"><Link className="font-semibold text-primary underline" href="/hosts">Browse host metabolic models</Link> and their published reaction matches.</p>
         </article>
         <article className="border-t-4 border-midnight_text bg-white px-1 py-6 dark:bg-darkmode">
           <p className="reactenz-eyebrow">External resources</p>

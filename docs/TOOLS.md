@@ -1,32 +1,15 @@
-# Tool integration
+# Tools in ReactEnzDB 1.0
 
-ReactEnzDB adapters connect prediction and pathway-planning outputs to reaction searches, candidate enzymes and evidence records.
+The [tool registry](../web_release/RETROSYNTHESIS_TOOL_REGISTRY.json) records upstream projects, references, implementation scope and licensing metadata. The website exposes five entries.
 
-## Included adapters
+| Website entry | Operation in this release | Dependencies |
+|---|---|---|
+| GSETRetro | GSETransformer single-step predictions | External model and inference environment |
+| READRetro | Graph2SMILES single-step component | External model and inference environment |
+| BioG2G | Lookup of precomputed proposals for supported inputs | Bundled lookup and `biog2g_lookup.py` |
+| RetroBioCat | Rule-based route proposals | External reaction rules and configured adapter |
+| MetQuest | Indexed paths in the E. coli network | Index derived from e.coli.net 1.2 with MetQuest 0.1.34 |
 
-| Implementation | Role |
-| --- | --- |
-| `predictor_runtime/image/server.py`, `scripts/run_retrosynthesis_predictor.py` | Local CPU prediction services with a common output format |
-| `retrobiocat_runtime/image/server.py`, `adapter.py` | Bounded rule-based planning adapter |
-| `subnetx_runtime/image/server.py`, `engine.py` | Bounded candidate-path extraction |
-| Website matching API, `retrosynthesis_mapping.py`, `retrosynthesisMapping.ts` | Structure matching, direction interpretation and reaction–enzyme–evidence links |
+The two lookup files reside under `nextjs_site/Nicktio-nextjs-pro-main/package/scripts/data/`. The MetQuest index builder records the expected checksums of the upstream model and algorithm archives. BioG2G results are supplied as a fixed lookup. Its model training and regeneration environment are separate. The BioNavi-NP and SubNetX compatibility components retained in the source tree are outside the five-entry count.
 
-The RetroBioCat adapter does not implement the upstream project's complete substrate-specificity scoring workflow. The SubNetX adapter does not run CPLEX optimization and does not estimate final yield or pathway feasibility.
-
-## Upstream resources
-
-- [GSETRetro](https://github.com/momozhangcn/GSETRetro)
-- [READRetro](https://github.com/SeulLee05/READRetro)
-- [BioNavi-NP](https://github.com/prokia/BioNavi-NP)
-- [RetroBioCat](https://retrobiocat.com/)
-- [SubNetX](https://github.com/EPFL-LCSB/SubNetX)
-
-Install compatible upstream source code, weights, rules and graph resources separately, subject to their respective terms. This repository contains the ReactEnzDB adapters; see [Third-party notices](../THIRD_PARTY_NOTICES.md).
-
-## Configuration
-
-The predictor uses `RETROSYNTHESIS_DATA_ROOT` for upstream project and weight directories. Service `requirements.txt` files retain the relevant dependencies. RetroBioCat service variables specify its source directory, rule YAML and building-block database. SubNetX uses `SUBNETX_DATABASE`.
-
-Tool services are disabled by default until their resources and environment variables are configured. Enable them through the supported settings and the Compose `tools` profile; see [Deployment](DEPLOYMENT.md).
-
-The recorded evaluation replays saved predictions and routes. All upstream models and optional service containers were not rebuilt or rerun during source-package validation.
+The [paper example](../reproducibility/acetate_case/route.json) came from RetroBioCat. The offline audit checks saved results without contacting an inference service. The optional [structure-recognition service](../image_recognition_runtime/NOTICE.md) has its own model, attribution and storage requirements.

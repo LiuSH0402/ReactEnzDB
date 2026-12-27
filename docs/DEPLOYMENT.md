@@ -1,4 +1,8 @@
-# Deployment
+# Local deployment scope
+
+Use the web package and example configuration in this repository. Install the [runtime inputs](DATA_LAYOUT.md) separately. The registry is included. Source files do not include production credentials or working databases. The local build verifies compilation without starting a service. Optional external model services, the image recognizer and a public HTTPS endpoint require separate configuration.
+
+## Reference Compose configuration
 
 ## Website configuration
 
@@ -31,4 +35,5 @@ docker compose --profile tools --env-file deploy/.env -f deploy/docker-compose.y
 
 Scientific data mounts are read-only. Optional services remain disabled until their inputs are configured.
 
-The website build, regression tests and local data replay were validated. Compose configuration passed `config --quiet`; building and running every optional model container was outside that validation scope. See [Validation](VALIDATION.md).
+
+The Compose files are reference templates. They retain optional compatibility services from an earlier deployment and were not started during the 1.0 review.

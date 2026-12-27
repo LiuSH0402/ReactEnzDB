@@ -1,11 +1,11 @@
-import { releasePath } from "@/lib/paths";
 import fs from "node:fs";
+import { detailPage, detailValue, evidenceRecordRole, type DetailSearchParams } from "@/lib/detailListParams";
 import { getPairLiterature, getTargetLiterature, type PairLiteratureRecord } from "@/lib/pairLiterature";
 import path from "node:path";
 import { querySqlite, querySqliteParams } from "@/lib/sqlite";
 
 export const EVIDENCE_RELEASE_DIR = path.resolve(
-  process.env.REACTENZDB_EVIDENCE_RELEASE_DIR ?? releasePath("evidence"),
+  process.env.REACTENZDB_EVIDENCE_RELEASE_DIR ?? path.resolve(process.cwd(), "../../../evidence_work/release_candidate"),
 );
 export const EVIDENCE_DB_PATH = path.resolve(
   process.env.REACTENZDB_EVIDENCE_DB ?? path.join(EVIDENCE_RELEASE_DIR, "reactenzdb_evidence_rc.sqlite"),
@@ -125,6 +125,7 @@ export type EvidenceAssertion = {
   rule_id: string | null;
   duplicate_group_id: string | null;
   is_canonical: number;
+  source_record_role?: "representative" | "same_group_source" | "source_record";
   duplicate_group_member_count: number;
   created_at: string;
 };
@@ -193,6 +194,18 @@ export type EvidenceQueryOptions = {
   pairLimit?: number;
 };
 
+export type EvidenceRecordCounting = {
+  source_records: number;
+  grouped_records: number;
+  representative_records: number;
+  other_source_records: number;
+  independent_experiments: null;
+};
+
+function emptyEvidenceCounting(): EvidenceRecordCounting {
+  return { source_records: 0, grouped_records: 0, representative_records: 0, other_source_records: 0, independent_experiments: null };
+}
+
 export type EvidenceBundle = {
   release: EvidenceReleaseStatus;
   target: EvidenceTarget;
@@ -207,6 +220,7 @@ export type EvidenceBundle = {
   assay_conditions: EvidenceAssayCondition[];
   brenda_context_records: BrendaContextRecord[];
   pagination: { total: number; limit: number; offset: number };
+  counting: EvidenceRecordCounting;
 };
 
 function readJson<T>(filePath: string): T | null {
@@ -292,6 +306,7 @@ export function getEvidenceBundle(
       assay_conditions: [],
       brenda_context_records: [],
       pagination: { total: 0, limit, offset },
+      counting: emptyEvidenceCounting(),
     };
   }
 
@@ -319,6 +334,7 @@ export function getEvidenceBundle(
       assay_conditions: [],
       brenda_context_records: [],
       pagination: { total: 0, limit, offset },
+      counting: emptyEvidenceCounting(),
     };
   }
 
@@ -333,11 +349,13 @@ export function getEvidenceBundle(
   const targetParams: Array<string | number> = isReaction ? [internalId] : [internalId, internalId];
   const targetWhere = `${canonicalFilter} AND ${targetIdentity} AND a.evidence_class <> 'same_ec_different_substrate'`;
   const counts = querySqliteParams<{
-    assertion_count: number; catalytic_assertion_count: number;
+    assertion_count: number; group_count: number; representative_count: number; catalytic_assertion_count: number;
     inactive_or_negative_count: number; citation_count: number;
   }>(EVIDENCE_DB_PATH, `
-    WITH scoped AS (SELECT a.assertion_id, a.outcome_class FROM assertions a WHERE ${targetWhere})
+    WITH scoped AS (SELECT a.assertion_id, a.outcome_class, a.duplicate_group_id, a.is_canonical FROM assertions a WHERE ${targetWhere})
     SELECT COUNT(*) AS assertion_count,
+      COUNT(DISTINCT COALESCE(NULLIF(duplicate_group_id, ''), assertion_id)) AS group_count,
+      COALESCE(SUM(is_canonical = 1), 0) AS representative_count,
       COALESCE(SUM(outcome_class = 'quantitative_activity'), 0) AS catalytic_assertion_count,
       COALESCE(SUM(outcome_class IN ('inactive', 'negative_or_below_detection')), 0) AS inactive_or_negative_count,
       (SELECT COUNT(DISTINCT COALESCE(c.pmid,c.doi)) FROM citations c
@@ -370,9 +388,21 @@ export function getEvidenceBundle(
   const hasAssertionFilters = Boolean(options.evidenceClass || options.outcome || options.curationStatus || options.parameter);
   // The unfiltered count above and every filtered count use the same WHERE
   // predicate as the paginated list; never reuse pair-summed release totals.
-  const total = hasAssertionFilters
-    ? querySqliteParams<{ count: number }>(EVIDENCE_DB_PATH, `SELECT COUNT(*) AS count FROM assertions a WHERE ${where}`, filterParams)[0]?.count ?? 0
-    : Number(counts?.assertion_count ?? 0);
+  const filteredCounts = hasAssertionFilters
+    ? querySqliteParams<{ assertion_count: number; group_count: number; representative_count: number }>(EVIDENCE_DB_PATH, `
+      SELECT COUNT(*) AS assertion_count,
+        COUNT(DISTINCT COALESCE(NULLIF(a.duplicate_group_id, ''), a.assertion_id)) AS group_count,
+        COALESCE(SUM(a.is_canonical = 1), 0) AS representative_count
+      FROM assertions a WHERE ${where}`, filterParams)[0]
+    : counts;
+  const total = Number(filteredCounts?.assertion_count ?? 0);
+  const counting: EvidenceRecordCounting = {
+    source_records: total,
+    grouped_records: Number(filteredCounts?.group_count ?? 0),
+    representative_records: Number(filteredCounts?.representative_count ?? 0),
+    other_source_records: total - Number(filteredCounts?.representative_count ?? 0),
+    independent_experiments: null,
+  };
   const assertions = querySqliteParams<EvidenceAssertion>(EVIDENCE_DB_PATH, `
     SELECT a.* FROM assertions a WHERE ${where}
     ORDER BY a.evidence_rank, a.has_quantitative_measurement DESC, a.pmid_count DESC,
@@ -410,10 +440,11 @@ export function getEvidenceBundle(
     literature_records: literatureRecords,
     summary,
     reaction_enzyme_summaries: reactionEnzymeSummaries,
-    assertions,
+    assertions: assertions.map(row => ({ ...row, source_record_role: evidenceRecordRole(row) })),
     ...related,
     brenda_context_records: brendaContextRecords,
     pagination: { total, limit, offset },
+    counting,
   };
 }
 
@@ -425,7 +456,57 @@ export function getEnzymeEvidenceBundle(enzymeId: string, options: EvidenceQuery
   return getEvidenceBundle("enzyme", enzymeId, options);
 }
 
+export function detailEvidenceOptions(params: DetailSearchParams): EvidenceQueryOptions {
+  return Object.fromEntries(["evidenceClass", "outcome", "curationStatus", "parameter"].map(key => [key, detailValue(params, key)]).filter(([, value]) => value));
+}
+
+export function getDetailEvidenceBundle(target: EvidenceTarget, id: string, params: DetailSearchParams): EvidenceBundle {
+  const options = detailEvidenceOptions(params);
+  const limit = 30;
+  const requestedPage = detailPage(params, "evidencePage");
+  const bundle = getEvidenceBundle(target, id, { ...options, limit, offset: (requestedPage - 1) * limit, pairLimit: 250 });
+  const page = Math.min(requestedPage, Math.max(1, Math.ceil(bundle.pagination.total / limit)));
+  return page === requestedPage ? bundle : getEvidenceBundle(target, id, { ...options, limit, offset: (page - 1) * limit, pairLimit: 250 });
+}
+
+// Full record exports use the very same predicate and stable ordering as each
+// page. Read until the counted scope is exhausted; never impose a hidden cap.
+export function getCompleteEvidenceBundle(target: EvidenceTarget, id: string, options: EvidenceQueryOptions = {}): EvidenceBundle {
+  const first = getEvidenceBundle(target, id, { ...options, limit: 250, offset: 0, pairLimit: 250 });
+  // Related rows can come from the shared read cache. Appending another page
+  // must never change the first page's cached measurements or citations.
+  const result: EvidenceBundle = { ...first, assertions: [...first.assertions], measurements: [...first.measurements], citations: [...first.citations], assay_conditions: [...first.assay_conditions] };
+  while (result.assertions.length < result.pagination.total) {
+    const next = getEvidenceBundle(target, id, { ...options, limit: 250, offset: result.assertions.length, pairLimit: 1 });
+    if (!next.assertions.length) throw new Error("Evidence scope changed during export. Please retry.");
+    result.assertions.push(...next.assertions);
+    result.measurements.push(...next.measurements);
+    result.citations.push(...next.citations);
+    result.assay_conditions.push(...next.assay_conditions);
+  }
+  result.pagination = { ...result.pagination, limit: result.assertions.length };
+  return result;
+}
+
 // Narrow both IDs. Protein-level bibliography must not become reaction-specific proof.
+export function getReactionCandidateRankingEvidence(reactionId: string) {
+  if (!fs.existsSync(EVIDENCE_DB_PATH)) return [];
+  // Positive outcome, evidence scope and verification must belong to the SAME assertion.
+  return querySqliteParams<import("./reactionCandidateRanking").PairRankingEvidence>(EVIDENCE_DB_PATH, `
+    SELECT l.biopart_id,
+      COUNT(DISTINCT CASE WHEN a.is_experimental=1 AND a.outcome_class IN ('quantitative_activity','qualitative_active')
+        AND a.evidence_class='exact_substrate_product_experimental_evidence' AND a.curation_status='literature_verified' THEN a.assertion_id END) AS verified_exact_positive_count,
+      COUNT(DISTINCT CASE WHEN a.is_experimental=1 AND a.outcome_class IN ('quantitative_activity','qualitative_active')
+        AND a.evidence_class='exact_substrate_product_experimental_evidence' AND a.curation_status<>'literature_discrepancy' THEN a.assertion_id END) AS exact_positive_count,
+      COUNT(DISTINCT CASE WHEN a.is_experimental=1 AND a.outcome_class IN ('quantitative_activity','qualitative_active')
+        AND a.evidence_class='same_reaction_identifier_evidence' AND a.curation_status<>'literature_discrepancy' THEN a.assertion_id END) AS same_reaction_positive_count,
+      COUNT(DISTINCT CASE WHEN a.evidence_class IN ('exact_substrate_product_experimental_evidence','same_reaction_identifier_evidence') AND a.outcome_class IN ('inactive','negative_or_below_detection') THEN a.assertion_id END) AS negative_count,
+      COUNT(DISTINCT CASE WHEN a.evidence_class IN ('exact_substrate_product_experimental_evidence','same_reaction_identifier_evidence') AND a.curation_status='literature_discrepancy' THEN a.assertion_id END) AS discrepancy_count
+    FROM assertions a JOIN assertion_enzyme_links l USING(assertion_id)
+    WHERE a.reaction_id=? AND a.is_canonical=1
+    GROUP BY l.biopart_id`, [reactionId]);
+}
+
 export function getReactionCandidateEvidence(reactionId: string, enzymeIds: string[]) {
   const available = fs.existsSync(EVIDENCE_DB_PATH);
   if (!available || !enzymeIds.length) return { available, summaries: [] as ReactionEnzymeEvidenceSummary[] };

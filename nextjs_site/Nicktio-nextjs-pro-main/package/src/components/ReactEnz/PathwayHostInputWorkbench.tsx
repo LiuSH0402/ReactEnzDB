@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   MAX_PATHWAY_INPUT_CHARS,
   parseManualPathway,
@@ -65,8 +65,14 @@ export default function PathwayHostInputWorkbench({ hosts, initialReactionId, ma
   const [running, setRunning] = useState(false);
   const [hostQuery, setHostQuery] = useState("");
 
+  const drafts = useRef<Partial<Record<Mode, { text: string; fileName: string }>>>({});
+  const fileRead = useRef(0);
   function changeMode(next: Mode) {
-    setMode(next); setText(""); setFileName(""); setDraft(null); setValidation(null); setPreview(null); setExportRequest(null); setLastDigest(""); setError("");
+    if (next === mode) return;
+    fileRead.current++;
+    drafts.current[mode] = { text, fileName };
+    const restored = drafts.current[next];
+    setMode(next); setText(restored?.text ?? ""); setFileName(restored?.fileName ?? ""); setDraft(null); setValidation(null); setPreview(null); setExportRequest(null); setLastDigest(""); setError("");
   }
 
   function toggleRelease(id: string) {
@@ -75,14 +81,18 @@ export default function PathwayHostInputWorkbench({ hosts, initialReactionId, ma
   }
 
   async function readTsv(event: ChangeEvent<HTMLInputElement>) {
+    const read = ++fileRead.current;
     const file = event.target.files?.[0];
     setDraft(null); setValidation(null); setPreview(null); setExportRequest(null); setLastDigest(""); setError(""); setFileName(file?.name ?? "");
     if (!file) return;
     if (file.size > MAX_PATHWAY_INPUT_CHARS) { setText(""); setError("The TSV exceeds the 16 KB local input limit; nothing was uploaded."); return; }
-    setText(await file.text());
+    const content = await file.text();
+    if (read === fileRead.current) setText(content);
   }
 
   function resetWorkbench() {
+    fileRead.current++;
+    drafts.current = {};
     setText(""); setFileName(""); setReleaseIds([]); setHostQuery(""); setDraft(null); setValidation(null); setPreview(null); setExportRequest(null); setLastDigest(""); setError("");
   }
 
@@ -91,6 +101,13 @@ export default function PathwayHostInputWorkbench({ hosts, initialReactionId, ma
     if (!query) return true;
     return `${host.scientific_name} ${host.strain} ${host.model_name} ${host.host_id} ${host.release_id}`.toLowerCase().includes(query);
   });
+  const matching = new Set(filteredHosts.map(host => host.release_id));
+  const hiddenSelected = releaseIds.filter(id => !matching.has(id)).length;
+  function hostDisplayName(hostId: string): string {
+    const host = hosts?.find((item) => item.host_id === hostId);
+    return host ? `${host.scientific_name} · ${host.strain}` : "Selected host";
+  }
+
   const canSubmit = Boolean(hosts?.length) && releaseIds.length >= 1 && !running;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -99,7 +116,7 @@ export default function PathwayHostInputWorkbench({ hosts, initialReactionId, ma
     const parsed = parseInput(mode, text, manualDirection);
     setDraft(parsed);
     if (parsed.errors.length) return;
-    if (!hosts) { setError("Staging registry is not mounted. No model release can be selected or validated here."); return; }
+    if (!hosts) { setError("Host-model registry is not mounted. No model release can be selected or validated here."); return; }
     if (releaseIds.length < 1) { setError("Select at least one fixed model release before validation."); return; }
     setRunning(true);
     try {
@@ -117,7 +134,7 @@ export default function PathwayHostInputWorkbench({ hosts, initialReactionId, ma
 
   async function download(format: "json-download" | "steps-tsv" | "resources-tsv") {
     if (!exportRequest) return;
-    const filenames = { "json-download": "pathway-host-context-local-preview.json", "steps-tsv": "pathway-steps-local-preview.tsv", "resources-tsv": "pathway-resources-local-preview.tsv" };
+    const filenames = { "json-download": "pathway-host-context.json", "steps-tsv": "pathway-steps.tsv", "resources-tsv": "pathway-resources.tsv" };
     setError(""); setLastDigest("");
     try {
       const response = await fetch(`/api/reactenzdb/pathway/host-context/preview?format=${format}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(exportRequest) });
@@ -125,7 +142,7 @@ export default function PathwayHostInputWorkbench({ hosts, initialReactionId, ma
       const url = URL.createObjectURL(await response.blob());
       const anchor = document.createElement("a"); anchor.href = url; anchor.download = filenames[format]; anchor.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setLastDigest(`${filenames[format]} downloaded`);
+      setLastDigest(`${filenames[format]} · SHA-256 ${response.headers.get("X-Content-SHA256") ?? "not returned"}`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Local export failed."); }
   }
 
@@ -149,8 +166,8 @@ export default function PathwayHostInputWorkbench({ hosts, initialReactionId, ma
           </label>
         ) : null}
         <label className="mt-6 block text-sm font-bold text-midnight_text dark:text-white">
-          {mode === "manual" ? "ReactEnzDB reaction IDs" : mode === "tsv" ? "TSV preview / edit" : "Paste resolved retrosynthesis JSON"}
-          <textarea className="mt-2 block min-h-48 w-full rounded-lg border border-border bg-white px-4 py-3 font-mono text-sm font-normal leading-6 text-midnight_text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-dark_border dark:bg-darkmode dark:text-white" maxLength={MAX_PATHWAY_INPUT_CHARS} onChange={(event) => { setText(event.target.value); setDraft(null); setValidation(null); setPreview(null); setExportRequest(null); setLastDigest(""); setError(""); }} placeholder={mode === "manual" ? "R00001\nR03369" : mode === "tsv" ? "step\treaction_id\tdirection\n1\tR00001\tunspecified" : '{"steps":[{"reaction_id":"R00001","direction":"unspecified"}]}'} spellCheck={false} value={text} />
+          {mode === "manual" ? "ReactEnzDB reaction IDs" : mode === "tsv" ? "TSV input / edit" : "Paste resolved retrosynthesis JSON"}
+          <textarea className="mt-2 block min-h-48 w-full rounded-lg border border-border bg-white px-4 py-3 font-mono text-sm font-normal leading-6 text-midnight_text focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-dark_border dark:bg-darkmode dark:text-white" maxLength={MAX_PATHWAY_INPUT_CHARS} onChange={(event) => { fileRead.current++; setText(event.target.value); setDraft(null); setValidation(null); setPreview(null); setExportRequest(null); setLastDigest(""); setError(""); }} placeholder={mode === "manual" ? "R00001\nR03369" : mode === "tsv" ? "step\treaction_id\tdirection\n1\tR00001\tunspecified" : '{"steps":[{"reaction_id":"R00001","direction":"unspecified"}]}'} spellCheck={false} value={text} />
         </label>
         {mode === "manual" ? <label className="mt-4 block max-w-xs text-sm font-bold text-midnight_text dark:text-white">Direction for all manual steps
           <select className="mt-2 block w-full border border-border bg-white px-4 py-3 dark:border-dark_border dark:bg-darkmode" onChange={(event) => { setManualDirection(event.target.value as PathwayDirection); setDraft(null); setValidation(null); setPreview(null); setExportRequest(null); setLastDigest(""); }} value={manualDirection}>
@@ -161,19 +178,19 @@ export default function PathwayHostInputWorkbench({ hosts, initialReactionId, ma
         </label> : null}
         <p className="mt-2 text-xs leading-5 text-muted">1–30 steps; canonical IDs have the form R00001. Paste one ID per line, or separate IDs with commas, spaces or semicolons. Duplicate steps are retained and flagged. Direction may be forward, reverse or unspecified; unspecified blocks later net-resource interpretation.</p>
         {mode === "manual" ? <p className="mt-1 text-xs leading-5 text-muted">For mixed directions, use TSV with a direction on each row.</p> : null}
-        {mode === "retrosynthesis" ? <p className="mt-3 text-sm leading-6 text-muted">Candidate matches require reviewing participants, direction and pair evidence. Enter the chosen stable reaction ID and direction manually after review. Previously resolved exact results remain importable; raw RetroBioCat rule labels and SubNetX compound paths cannot be converted automatically. <Link className="font-semibold text-primary hover:underline" href="/tools">Open Tools →</Link></p> : null}
+        {mode === "retrosynthesis" ? <p className="mt-3 text-sm leading-6 text-muted">Candidate matches require reviewing participants, direction and pair evidence. Enter the chosen stable reaction ID and direction manually after review. Previously resolved exact results remain importable; raw RetroBioCat rule labels and MetQuest model reaction IDs cannot be converted automatically. <Link className="font-semibold text-primary hover:underline" href="/tools">Open Tools →</Link></p> : null}
         {mode === "tsv" ? <p className="mt-3 font-mono text-xs leading-6 text-muted">step[TAB]reaction_id[TAB]direction (optional) · one row per step · numbering begins at 1</p> : null}
       </div>
 
       <div className="reactenz-phc-card">
-        <h2 className="reactenz-api-example-title text-midnight_text dark:text-white">2. Fix model releases</h2>
+        <h2 className="reactenz-api-example-title text-midnight_text dark:text-white">2. Select host model versions</h2>
         <p className="mt-2 text-sm leading-6 text-muted">Select any number of the {hosts?.length ?? 30} fixed model releases, including all of them. {mappingPreviewEnabled ? "Mapping results are unreviewed and must not be cited as curated host evidence." : "Selecting a collected model is not reaction mapping or permission to publish comparisons."}</p>
           {hosts ? (
           <div className="mt-5 border-y border-border py-3 dark:border-dark_border">
-            <p className="text-sm font-bold text-primary">Choose host models · {releaseIds.length} of {hosts.length} selected</p>
+            <p className="reactenz-section-label text-sm font-bold">Choose host models · {releaseIds.length} of {hosts.length} selected{hiddenSelected > 0 && ` · ${hiddenSelected} outside this filter`}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button className="rounded-lg border border-primary px-3 py-1 text-xs font-semibold text-primary hover:bg-primary hover:text-white" onClick={() => { setValidation(null); setPreview(null); setExportRequest(null); setLastDigest(""); setError(""); setReleaseIds(hosts.map((host) => host.release_id)); }} type="button">Select all</button>
-              {releaseIds.length ? <button className="rounded-lg border border-border px-3 py-1 text-xs font-semibold text-muted hover:border-primary hover:text-primary dark:border-dark_border" onClick={() => { setValidation(null); setPreview(null); setExportRequest(null); setLastDigest(""); setError(""); setReleaseIds([]); }} type="button">Clear selection</button> : null}
+              <button className="rounded-lg border border-primary px-3 py-1 text-xs font-semibold text-primary hover:bg-primary hover:text-white" onClick={() => { setValidation(null); setPreview(null); setExportRequest(null); setLastDigest(""); setError(""); setReleaseIds(current => [...new Set([...current, ...matching])]); }} type="button">Select all {filteredHosts.length} matching</button>
+              {releaseIds.length ? <button className="rounded-lg border border-border px-3 py-1 text-xs font-semibold text-muted hover:border-primary hover:text-primary dark:border-dark_border" onClick={() => { setValidation(null); setPreview(null); setExportRequest(null); setLastDigest(""); setError(""); setReleaseIds(current => current.filter(id => !matching.has(id))); }} type="button">Clear matching</button> : null}
             </div>
             <label className="mt-3 block text-xs font-bold uppercase tracking-wider text-muted">Filter by species, strain, or model
               <input className="mt-2 block w-full rounded-lg border border-border bg-white px-3 py-2 text-sm font-normal text-midnight_text dark:border-dark_border dark:bg-darkmode dark:text-white" onChange={(event) => setHostQuery(event.target.value)} placeholder="Escherichia, iML1515, yeast…" type="search" value={hostQuery} />
@@ -182,12 +199,12 @@ export default function PathwayHostInputWorkbench({ hosts, initialReactionId, ma
               {filteredHosts.length ? filteredHosts.map((host) => (
                 <label className="flex cursor-pointer items-start gap-3 border-b border-border/60 py-2 text-sm dark:border-dark_border" key={host.release_id}>
                   <input checked={releaseIds.includes(host.release_id)} className="mt-1 accent-primary" onChange={() => toggleRelease(host.release_id)} type="checkbox" />
-                  <span className="min-w-0"><strong className="block break-words text-midnight_text dark:text-white"><i>{host.scientific_name}</i> · {host.strain}</strong><span className="mt-0.5 block break-all font-mono text-xs text-muted">{host.model_name} · {host.release_id}</span></span>
+                  <span className="min-w-0"><strong className="block break-words text-midnight_text dark:text-white"><i>{host.scientific_name}</i> · {host.strain}</strong><span className="mt-0.5 block break-all font-mono text-xs text-muted">{host.model_name}</span></span>
                 </label>
               )) : <p className="py-3 text-sm text-muted">No host model matches this filter.</p>}
             </div>
           </div>
-        ) : <p className="mt-5 border-l-4 border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:bg-amber-950/20 dark:text-amber-100" role="status">Staging registry not mounted. Host selection and server validation are unavailable; input can still be drafted locally.</p>}
+        ) : <p className="mt-5 border-l-4 border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:bg-amber-950/20 dark:text-amber-100" role="status">Host-model registry not mounted. Host selection and server validation are unavailable; input can still be drafted locally.</p>}
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
           <button className="text-sm font-black text-muted hover:text-primary" onClick={resetWorkbench} type="button">Clear</button>
           <button className="min-h-11 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#173552] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50" disabled={!canSubmit} type="submit">{running ? "Checking inputs…" : releaseIds.length < 1 ? "Select at least one host model first" : mappingPreviewEnabled ? "Look up selected host models" : "Validate inputs only"}</button>
@@ -215,7 +232,7 @@ export default function PathwayHostInputWorkbench({ hosts, initialReactionId, ma
                   ))}</tbody>
                 </table>
               </div>
-              <p className="mt-4 text-sm font-semibold text-amber-800 dark:text-amber-300">There is no pathway–host implementation profile, native-step count, heterologous gap or host suitability result in this preview.</p>
+              <p className="mt-4 text-sm font-semibold text-amber-800 dark:text-amber-300">There is no pathway–host implementation profile, native-step count, heterologous gap or host suitability result in this analysis.</p>
             </>
           ) : null}
           {preview ? (
@@ -232,7 +249,7 @@ export default function PathwayHostInputWorkbench({ hosts, initialReactionId, ma
                 <table className="w-full min-w-[1080px] text-left text-sm">
                   <thead><tr className="text-xs uppercase text-muted"><th className="py-3 pr-4">Model</th><th className="py-3 pr-4">Exact native*</th><th className="py-3 pr-4">Directional native*</th><th className="py-3 pr-4">Direction supported*</th><th className="py-3 pr-4">Direction conflict*</th><th className="py-3 pr-4">No exact model match</th><th className="py-3 pr-4">Context only</th><th className="py-3">Unresolved / missing</th></tr></thead>
                   <tbody className="divide-y divide-border dark:divide-dark_border">{preview.summaries.map((host) => (
-                    <tr key={host.release_id}><td className="py-3 pr-4 font-semibold">{host.model_name}<span className="block font-mono text-xs text-muted">{host.host_id}</span></td><td className="py-3 pr-4">{host.recorded_exact_native_steps}</td><td className="py-3 pr-4">{host.recorded_directional_native_steps}</td><td className="py-3 pr-4">{host.direction_supported_record_steps}</td><td className="py-3 pr-4">{host.direction_conflict_steps}</td><td className="py-3 pr-4">{host.model_no_exact_match_steps}</td><td className="py-3 pr-4">{host.context_only_steps}</td><td className="py-3">{host.unresolved_or_missing_steps}</td></tr>
+                    <tr key={host.release_id}><td className="py-3 pr-4 font-semibold">{host.model_name}<span className="block text-xs font-normal text-muted">{hostDisplayName(host.host_id)}</span></td><td className="py-3 pr-4">{host.recorded_exact_native_steps}</td><td className="py-3 pr-4">{host.recorded_directional_native_steps}</td><td className="py-3 pr-4">{host.direction_supported_record_steps}</td><td className="py-3 pr-4">{host.direction_conflict_steps}</td><td className="py-3 pr-4">{host.model_no_exact_match_steps}</td><td className="py-3 pr-4">{host.context_only_steps}</td><td className="py-3">{host.unresolved_or_missing_steps}</td></tr>
                   ))}</tbody>
                 </table>
               </div>
@@ -265,7 +282,7 @@ export default function PathwayHostInputWorkbench({ hosts, initialReactionId, ma
                     {step.coefficient_evidence.reasons.length ? ` · ${step.coefficient_evidence.reasons.join(", ")}` : ""}
                   </p>
                   <ul className="mt-2 grid gap-2 text-sm sm:grid-cols-2 xl:grid-cols-3">{step.hosts.map((host) => (
-                    <li className="border border-border px-3 py-2 dark:border-dark_border" key={host.release_id}><span className="font-semibold">{host.host_id}</span><span className="block font-mono text-xs">{host.mapping_status}</span><span className="block text-xs">Direction: {host.direction_check.status.replaceAll("_", " ")}</span><span className="block text-xs">Model gap: {host.model_gap_check.replaceAll("_", " ")}</span>{host.model_reaction_id ? <span className="block text-xs text-muted">Model reaction: {host.model_reaction_id} · {host.direction_relation}</span> : null}<Link className="mt-1 inline-block text-xs font-semibold text-primary hover:underline" href={`/tools/pathway-host-context/evidence?reactionId=${encodeURIComponent(step.reaction_id)}&releaseId=${encodeURIComponent(host.release_id)}`}>Evidence board →</Link></li>
+                    <li className="border border-border px-3 py-2 dark:border-dark_border" key={host.release_id}><span className="font-semibold">{hostDisplayName(host.host_id)}</span><span className="block font-mono text-xs">{host.mapping_status}</span><span className="block text-xs">Direction: {host.direction_check.status.replaceAll("_", " ")}</span><span className="block text-xs">Model gap: {host.model_gap_check.replaceAll("_", " ")}</span>{host.model_reaction_id ? <span className="block text-xs text-muted">Model reaction: {host.model_reaction_id} · {host.direction_relation}</span> : null}<Link className="mt-1 inline-block text-xs font-semibold text-primary hover:underline" href={`/tools/pathway-host-context/evidence?reactionId=${encodeURIComponent(step.reaction_id)}&releaseId=${encodeURIComponent(host.release_id)}`}>Evidence board →</Link></li>
                   ))}</ul>
                   {step.hosts.some((host) => host.model_gap_check === "MODEL_NO_EXACT_MATCH" || host.model_gap_check === "CONTEXT_ONLY_NO_NATIVE_MATCH") ? <p className="mt-2 text-xs text-muted">No exact model match is a follow-up question, not proof of biological absence.</p> : null}
                 </div>

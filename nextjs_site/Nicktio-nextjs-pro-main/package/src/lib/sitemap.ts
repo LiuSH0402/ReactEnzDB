@@ -1,5 +1,4 @@
-import { listSitemapEnzymeIds, listSitemapReactionIds } from "@/lib/reactenzdb";
-import { REACTENZDB_RELEASE } from "@/lib/release";
+import { listSitemapAssociationIds, listSitemapEnzymeIds, listSitemapReactionIds, sitemapAssociationCount } from "@/lib/reactenzdb";
 
 const STATIC_ROUTES = [
   "",
@@ -8,6 +7,7 @@ const STATIC_ROUTES = [
   "/expression-evidence",
   "/reactions",
   "/enzymes",
+  "/relations",
   "/hosts",
   "/sequence-families",
   "/sequence-families/candidates",
@@ -16,9 +16,9 @@ const STATIC_ROUTES = [
   "/tools",
   "/tools/gsetretro",
   "/tools/readretro",
-  "/tools/bionavi-np",
+  "/tools/biog2g",
   "/tools/retrobiocat",
-  "/tools/subnetx",
+  "/tools/metquest",
   "/tools/pathway-host-context",
   "/retrosynthesis",
   "/statistics",
@@ -32,7 +32,6 @@ const STATIC_ROUTES = [
 
 // The sitemap protocol allows at most 50,000 URLs per file.
 const URLS_PER_FILE = 40_000;
-const LAST_MODIFIED = REACTENZDB_RELEASE.date;
 
 type Entry = { path: string; changefreq: string; priority: string };
 
@@ -51,6 +50,7 @@ export function sitemapFileNames(): string[] {
     "static.xml",
     ...Array.from({ length: reactionFiles }, (_, index) => `reactions-${index + 1}.xml`),
     ...Array.from({ length: enzymeFiles }, (_, index) => `enzymes-${index + 1}.xml`),
+    ...Array.from({ length: chunkCount(sitemapAssociationCount()) }, (_, index) => `relations-${index + 1}.xml`),
   ];
 }
 
@@ -62,12 +62,20 @@ function entriesFor(name: string): Entry[] | null {
       priority: route === "" ? "1.0" : route === "/search" || route === "/browse" ? "0.9" : "0.7",
     }));
   }
-  const match = /^(reactions|enzymes)-(\d+)\.xml$/.exec(name);
+  const match = /^(reactions|enzymes|relations)-([1-9]\d*)\.xml$/.exec(name);
   if (!match) return null;
-  const ids = match[1] === "reactions" ? listSitemapReactionIds() : listSitemapEnzymeIds();
   const index = Number(match[2]) - 1;
-  if (index < 0 || index >= chunkCount(ids.length)) return null;
-  return ids.slice(index * URLS_PER_FILE, (index + 1) * URLS_PER_FILE).map((id) => ({
+  const offset = index * URLS_PER_FILE;
+  let entries: string[];
+  if (match[1] === "relations") {
+    if (index >= chunkCount(sitemapAssociationCount())) return null;
+    entries = listSitemapAssociationIds(URLS_PER_FILE, offset);
+  } else {
+    const ids = match[1] === "reactions" ? listSitemapReactionIds() : listSitemapEnzymeIds();
+    if (index >= chunkCount(ids.length)) return null;
+    entries = ids.slice(offset, offset + URLS_PER_FILE);
+  }
+  return entries.map((id) => ({
     path: `/${match[1]}/${encodeURIComponent(id)}`,
     changefreq: "monthly",
     priority: "0.5",
@@ -87,7 +95,7 @@ function xmlResponse(body: string): Response {
 export function sitemapIndexResponse(): Response {
   const base = siteBase();
   const items = sitemapFileNames()
-    .map((name) => `  <sitemap><loc>${escapeXml(`${base}/sitemaps/${name}`)}</loc><lastmod>${LAST_MODIFIED}</lastmod></sitemap>`)
+    .map((name) => `  <sitemap><loc>${escapeXml(`${base}/sitemaps/${name}`)}</loc></sitemap>`)
     .join("\n");
   return xmlResponse(`<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items}\n</sitemapindex>`);
 }
@@ -97,7 +105,7 @@ export function sitemapFileResponse(name: string): Response {
   if (!entries) return new Response("Not found", { status: 404 });
   const base = siteBase();
   const items = entries
-    .map((entry) => `  <url><loc>${escapeXml(`${base}${entry.path}`)}</loc><lastmod>${LAST_MODIFIED}</lastmod><changefreq>${entry.changefreq}</changefreq><priority>${entry.priority}</priority></url>`)
+    .map((entry) => `  <url><loc>${escapeXml(`${base}${entry.path}`)}</loc><changefreq>${entry.changefreq}</changefreq><priority>${entry.priority}</priority></url>`)
     .join("\n");
   return xmlResponse(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items}\n</urlset>`);
 }

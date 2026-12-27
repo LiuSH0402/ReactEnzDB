@@ -1,22 +1,22 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import RetrosynthesisWorkbench from "@/components/ReactEnz/RetrosynthesisWorkbench";
 import RetroBioCatPlanner from "@/components/ReactEnz/RetroBioCatPlanner";
-import SubNetXExtractor from "@/components/ReactEnz/SubNetXExtractor";
+import MetQuestSearch from "@/components/ReactEnz/MetQuestSearch";
 import ToolRunPage from "@/components/ReactEnz/ToolRunPage";
 import { getRetrosynthesisToolRegistry } from "@/lib/retrosynthesisToolRegistry";
 import { TOOL_PAGE_SLUGS, toolIdFromSlug, type ToolPageId } from "@/lib/toolPages";
 
 export const dynamic = "force-dynamic";
 
-type PageProps = { params: Promise<{ toolSlug: string }> };
+type PageProps = { params: Promise<{ toolSlug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 const names: Record<ToolPageId, string> = {
   gsetretro: "GSETRetro",
   readretro: "READRetro",
-  bionavi_np: "BioNavi-NP",
+  biog2g: "BioG2G",
   retrobiocat: "RetroBioCat",
-  subnetx: "SubNetX",
+  metquest: "MetQuest",
 };
 
 export function generateStaticParams() {
@@ -40,8 +40,10 @@ function predictorEnabled(toolId: ToolPageId): boolean {
   return enabled.length === 0 || enabled.includes(toolId);
 }
 
-export default async function SingleToolPage({ params }: PageProps) {
+export default async function SingleToolPage({ params, searchParams }: PageProps) {
   const toolId = toolIdFromSlug((await params).toolSlug);
+  if ((await params).toolSlug === "subnetx") permanentRedirect("/tools/metquest");
+  if ((await params).toolSlug === "bionavi-np") permanentRedirect("/tools/biog2g");
   if (!toolId) notFound();
   const registry = getRetrosynthesisToolRegistry();
   const tool = registry.tools.find((item) => item.tool_id === toolId);
@@ -49,8 +51,7 @@ export default async function SingleToolPage({ params }: PageProps) {
 
   const unavailable =
     (toolId === "retrobiocat" && process.env.RETROBIOCAT_ENABLED !== "true")
-    || (toolId === "subnetx" && process.env.SUBNETX_ENABLED !== "true")
-    || (["gsetretro", "readretro", "bionavi_np"].includes(toolId) && !predictorEnabled(toolId));
+    || (["gsetretro", "readretro", "biog2g"].includes(toolId) && !predictorEnabled(toolId));
 
   return (
     <ToolRunPage tool={tool}>
@@ -60,9 +61,9 @@ export default async function SingleToolPage({ params }: PageProps) {
         </p>
       ) : toolId === "retrobiocat" ? (
         <RetroBioCatPlanner />
-      ) : toolId === "subnetx" ? (
-        <SubNetXExtractor />
-      ) : toolId === "gsetretro" || toolId === "readretro" || toolId === "bionavi_np" ? (
+      ) : toolId === "metquest" ? (
+        <MetQuestSearch query={await searchParams} />
+      ) : toolId === "gsetretro" || toolId === "readretro" || toolId === "biog2g" ? (
         <RetrosynthesisWorkbench fixedTool={toolId} registry={registry.tools} />
       ) : null}
     </ToolRunPage>

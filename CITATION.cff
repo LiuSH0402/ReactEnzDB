@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+type: software
+title: "ReactEnzDB: An integrated database of reactions and enzymes for bioretrosynthesis"
+message: "Please cite the version of the ReactEnzDB software and the corresponding data snapshot used in your analysis."
+version: "1.0"
+authors:
+  - family-names: "Liu"
+    given-names: "Shanghua"
+    affiliation: "University of Electronic Science and Technology of China"
+repository-code: "https://github.com/LiuSH0402/ReactEnzDB"
+url: "http://reactenzdb.lin-group.cn/"
+license: MIT

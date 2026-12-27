@@ -1,50 +1,24 @@
 {
-  "code_prepared_on": "2026-11-04",
-  "scientific_snapshot": "2026.09.1-public-scope-20261030-public",
-  "download_catalog_revision": "2026.09.1-public-scope-20261030-metadata-20261101",
+  "version": "1.0",
+  "snapshot": "1.0-20261130-public-ids.6",
+  "source_snapshot": "1.0-20261130-public-ids.5",
+  "core_date": "2026-11-30",
+  "expression_field_exclusions": "2026-12-19",
+  "case_study_snapshot": "1.0-20261130-public-ids.3",
+  "case_study_date": "2026-12-05",
+  "catalog_sha256": "faead66ad646446531b0656964a9af6cd5ac609efe23869c3c1c918565205a4f",
+  "baseline_commit": "5750e375876c15292316001b695a19386035e09c",
   "record_counts": {
     "reactions": 23598,
-    "enzymes": 155428,
+    "enzyme_records": 159987,
+    "linked_enzyme_records": 155428,
     "reaction_enzyme_associations": 249032,
-    "reaction_assigned_kinetics": 23634
+    "compounds": 13920,
+    "kinetic_parameter_records": 89840,
+    "reaction_assigned_kinetics": 4724,
+    "enzyme_only_kinetics": 85116,
+    "expression_candidates": 3341,
+    "host_model_versions": 30
   },
-  "counts_are": "record counts, not deduplicated chemical transformations/proteins/experiments",
-  "runtime_inputs": [
-    {
-      "name": "reactenzdb_web.db",
-      "size": 2927681536,
-      "identity_type": "recorded_runtime_input_20261104"
-    },
-    {
-      "name": "reactenzdb_evidence_rc.sqlite",
-      "size": 2472488960,
-      "identity_type": "recorded_runtime_input_20261104"
-    },
-    {
-      "name": "retrosynthesis_reaction_lookup.sqlite",
-      "size": 47890432,
-      "identity_type": "recorded_runtime_input_20261104"
-    }
-  ],
-  "public_download_inputs": [
-    {
-      "name": "reactenzdb_web.db",
-      "path": "download_bundle/sqlite/reactenzdb_web.db",
-      "size": 2364874752
-    },
-    {
-      "name": "reaction_standardization.sqlite",
-      "path": "download_bundle/sqlite/reaction_standardization.sqlite",
-      "size": 150925312
-    },
-    {
-      "name": "retrosynthesis_reaction_lookup.sqlite",
-      "path": "download_bundle/sqlite/retrosynthesis_reaction_lookup.sqlite",
-      "size": 28667904
-    }
-  ],
-  "runtime_and_public_download_core_are_identical": false,
-  "runtime_evidence_sqlite_in_current_public_catalog": false,
-  "archive_doi": null,
-  "manuscript_doi": null
+  "tables": "../reproducibility/inputs.json"
 }

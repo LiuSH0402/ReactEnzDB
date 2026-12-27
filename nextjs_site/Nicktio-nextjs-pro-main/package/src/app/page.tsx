@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { Metadata } from "next";
 import DatabaseMap from "@/components/ReactEnz/DatabaseMap";
+import { HomeSearch } from "@/components/ReactEnz/HomeSearch";
 import { reactEnzDBBrand } from "@/lib/brand";
-import { getHostRegistryPreview } from "@/lib/hostRegistryPreview";
 import { getStats } from "@/lib/reactenzdb";
-import { getLocalReleaseRevision } from "@/lib/localReleaseRevision";
-import { REACTENZDB_RELEASE } from "@/lib/release";
+import { dataReleaseLabel, getLocalReleaseRevision } from "@/lib/localReleaseRevision";
 
 export const dynamic = "force-dynamic";
 
@@ -17,29 +16,24 @@ export const metadata: Metadata = {
 export default function Home() {
   const stats = getStats();
   const revision = getLocalReleaseRevision();
-  const stagingHosts = getHostRegistryPreview();
-  const hostCount = stagingHosts?.length ?? 0;
-  const workflows = [
+  const entries = [
     {
-      number: "01",
-      title: "Start from a reaction",
-      text: "Resolve a biochemical transformation, then inspect structures, identifiers and reaction-specific evidence.",
-      href: "/search#transformation-search",
-      link: "Search transformations",
+      title: "Explore reaction–enzyme associations",
+      text: "Find reactions linked to an enzyme and review the evidence available for each reaction–enzyme pair.",
+      href: "/relations",
+      link: "Browse associations",
     },
     {
-      number: "02",
-      title: "Compare enzyme candidates",
-      text: "Open enzyme records for sequence, kinetics, UniProt mapping, and source-organism provenance. Source organism is not a host choice.",
-      href: "/enzymes",
-      link: "Browse enzymes",
+      title: "Check reactions in host models",
+      text: "Look up a reaction in selected host models and compare the direction each model allows with your proposed route.",
+      href: "/tools/pathway-host-context",
+      link: "Check a route",
     },
     {
-      number: "03",
-      title: "Choose a planning tool",
-      text: "Compare what each tool accepts and returns. ReactEnzDB does not benchmark these tools or claim that one is universally better.",
+      title: "Match predictions to database reactions",
+      text: "Explore possible precursors for a target molecule, then match a predicted step to a reference reaction to find candidate enzymes.",
       href: "/tools",
-      link: "Open the tool guide",
+      link: "Choose a planning tool",
     },
   ];
 
@@ -57,43 +51,31 @@ export default function Home() {
               {reactEnzDBBrand.subtitle}
             </p>
             <p className="reactenz-hero-body">
-              Search normalized transformations, compare non-redundant enzyme candidates, trace
-              reaction-specific and expression evidence, and inspect metabolic context across {hostCount} host models.
+              Predict possible precursors, match proposed steps to reference reactions, and inspect linked enzymes and reaction direction in host metabolic models.
             </p>
 
-            <form action="/search#search-results" className="reactenz-hero-search" role="search">
-              <label htmlFor="home-search">Search reactions, enzymes, and hosts</label>
-              <div>
-                <input id="home-search" name="q" placeholder="R00001, EC:1.1.1.1, alcohol dehydrogenase, iML1515…" />
-                <button type="submit">Search database</button>
-              </div>
-            </form>
-
+            <HomeSearch />
           </div>
 
           <div className="reactenz-model-panel-wrap">
             <div className="reactenz-model-panel-heading">
-              <span>From reaction identity to implementation context</span>
-              <span>{revision ? `${revision.published ? "Data updated" : "Local data updated"} ${revision.date}` : `Web release ${REACTENZDB_RELEASE.version}`}</span>
+              <span>Reaction, enzyme and host-model records</span>
+              <span>{dataReleaseLabel(revision)}</span>
             </div>
             <DatabaseMap stats={stats} />
           </div>
         </div>
       </section>
 
-      <section className="reactenz-workflows">
+      <section className="reactenz-workflows" aria-labelledby="explore">
         <div className="reactenz-container">
-          <div className="reactenz-section-heading">
-            <p>Research workflow</p>
-            <h2>One connected path through the evidence</h2>
-          </div>
+          <h2 id="explore" className="reactenz-explore-title">Explore ReactEnzDB</h2>
           <div className="reactenz-workflow-grid">
-            {workflows.map((workflow) => (
-              <article key={workflow.number}>
-                <span className="reactenz-workflow-number">{workflow.number}</span>
-                <h3>{workflow.title}</h3>
-                <p>{workflow.text}</p>
-                <Link href={workflow.href}>{workflow.link} <span aria-hidden="true">→</span></Link>
+            {entries.map((entry) => (
+              <article key={entry.href}>
+                <h3>{entry.title}</h3>
+                <p>{entry.text}</p>
+                <Link href={entry.href}>{entry.link} <span aria-hidden="true">→</span></Link>
               </article>
             ))}
           </div>

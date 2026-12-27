@@ -20,11 +20,11 @@ test("host registry is freeze 2026.09.1 and fails closed without the sqlite file
   assert.match(compare, /Host registry not mounted/);
 });
 
-test("host pages disclose the mapping gate and do not publish coverage statistics", () => {
-  assert.match(list, /not a ranking/);
-  assert.match(list, /human review of the mapping sample is still empty/);
+test("host pages describe model evidence and distinguish suitability", () => {
+  assert.match(list, /Model records do not establish experimental/);
+  assert.match(list, /publishedHostMatchSummary/);
   assert.match(detail, /Reaction mapping, host breadth, native coverage and pathway suitability are withheld/);
-  assert.match(compare, /Reaction overlap, native coverage, Jaccard similarity and host suitability are not available/);
+  assert.match(compare, /no reaction coverage or host suitability comparison/);
   assert.doesNotMatch(layer, /FROM reaction_host_mapping|FROM host_coverage_summary/);
   assert.match(list, /\/hosts\/\$\{encodeURIComponent\(host\.host_id\)\}/);
 });
@@ -33,7 +33,7 @@ test("host HTML does not display model QC verdicts", () => {
   assert.doesNotMatch(list, /Model QC|qc_verdict|QC verdict|Quality warnings/);
   assert.doesNotMatch(detail, /QC verdict|Quality warnings|Fatal gates|MEMOTE/);
   assert.doesNotMatch(compare, /Model QC screening|Quality warnings|Fatal gates/);
-  assert.match(list, /host-model identities/);
+  assert.match(list, /30 host identities/);
 });
 
 test("host detail states species-consensus scope without a list-page error badge", () => {

@@ -1,0 +1,19 @@
+.content {
+  min-width: 0;
+}
+
+.content > section + section {
+  padding-block-start: 26px;
+  border-top: 1px solid var(--rdb-data-line);
+}
+
+.content > :global(#host-context) {
+  padding-block-start: 0;
+  border-bottom: 0;
+}
+
+@media (max-width: 767px) {
+  .content > section + section {
+    padding-block-start: 22px;
+  }
+}

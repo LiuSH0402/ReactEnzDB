@@ -5,50 +5,10 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { reactEnzDBBrand } from "@/lib/brand";
 
-type NavItem = {
-  label: string;
-  href: string;
-  match?: string[];
-  children?: Array<{
-    label: string;
-    href?: string;
-    section?: string;
-    note?: string;
-  }>;
-};
-
-const navItems: NavItem[] = [
-  { label: "Home", href: "/" },
-  { label: "Search", href: "/search" },
-  {
-    label: "Browse",
-    href: "/browse",
-    match: ["/reactions", "/relations", "/enzymes", "/hosts", "/organisms", "/chassis", "/expression-evidence"],
-    children: [
-      { label: "Reactions", href: "/reactions" },
-      { label: "Enzymes", href: "/enzymes" },
-      { label: "Hosts", href: "/hosts" },
-    ],
-  },
-  { label: "Tools", href: "/tools" },
-  { label: "Statistics", href: "/statistics" },
-  { label: "Downloads", href: "/downloads" },
-  { label: "API", href: "/documentation/api" },
-  { label: "Help", href: "/help" },
-  {
-    label: "About",
-    href: "/about",
-    match: ["/methodology", "/maintenance"],
-    children: [
-      { label: "About ReactEnzDB", href: "/about" },
-      { label: "Methodology & QA", href: "/methodology" },
-      { label: "Maintenance", href: "/maintenance" },
-    ],
-  },
-];
+import { primaryNavigation as navItems } from "@/lib/siteNavigation";
 
 const headerSearch = {
-  action: "/search#search-results",
+  action: "/search",
   placeholder: "Reaction ID, EC, enzyme, UniProt, or host",
 };
 
@@ -151,6 +111,7 @@ export default function Header() {
                           {child.href ? (
                             <Link
                               className={pathname === child.href || pathname.startsWith(`${child.href}/`) ? "is-active" : ""}
+                              onClick={() => setMenuOpen(false)}
                               href={child.href}
                             >
                               {child.label}
@@ -173,6 +134,7 @@ export default function Header() {
                   className={`reactenz-nav-link ${active ? "is-active" : ""}`}
                   href={item.href}
                   key={item.href}
+                  onClick={() => setMenuOpen(false)}
                 >
                   <span className="reactenz-nav-index">{String(index + 1).padStart(2, "0")}</span>
                   {item.label}

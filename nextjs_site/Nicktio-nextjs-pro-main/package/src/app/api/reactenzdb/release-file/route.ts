@@ -1,14 +1,16 @@
-import { releasePath } from "@/lib/paths";
 import fs from "node:fs";
+import { createHash } from "node:crypto";
+import { previousSnapshots, publicSnapshotId, publicSnapshotCatalog, publicSnapshotRoot } from "@/lib/publicSnapshot";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { resolveReviewedFile } from "@/lib/reviewedDownloadFiles.mjs";
+import { publicReleaseVersion } from "@/lib/releaseDate";
 import { keggAccessPolicy, keggPolicyUnavailable, releaseFileAllowed } from "@/lib/keggAccessPolicy";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const RELEASE_DIR = releasePath();
+const RELEASE_DIR = path.resolve(process.cwd(), "../../../web_release");
 const DOWNLOAD_DIR = path.join(RELEASE_DIR, "downloads");
 const EVIDENCE_RELEASE_DIR = path.resolve(process.cwd(), "../../../evidence_work/release_candidate");
 
@@ -104,9 +106,38 @@ function resolveRequestedFile(key: string): { filePath: string; filename: string
 
 function requestedFile(request: Request) {
   const url = new URL(request.url);
-  const key = url.searchParams.get("file") ?? "";
+  const requestedKey = url.searchParams.get("file") ?? "";
+  const key = requestedKey === "citation" && !url.searchParams.has("v") && publicSnapshotCatalog()
+    ? "v2:download_bundle/CITATION.cff" : requestedKey;
+  if (key.startsWith("v2:")) {
+    const pinned = url.searchParams.get("snapshot");
+    const checksum = url.searchParams.get("v");
+    if (pinned && pinned !== publicSnapshotId && !previousSnapshots.includes(pinned)) return { error: Response.json({error: "Unknown snapshot."}, {status: 404}) };
+    let catalog = publicSnapshotCatalog(pinned || publicSnapshotId);
+    const findFile = (snapshot: typeof catalog) => snapshot?.files.find(entry => key === "v2:" + entry.path && (!checksum || entry.sha256 === checksum));
+    let item = findFile(catalog);
+    if (!item && checksum && !pinned && key !== "v2:catalog") {
+      for (const revision of previousSnapshots) {
+        catalog = publicSnapshotCatalog(revision);
+        item = findFile(catalog);
+        if (item) break;
+      }
+    }
+    const root = publicSnapshotRoot(catalog?.revision);
+    if (!catalog || (!item && key !== "v2:catalog")) return { error: Response.json({error: "Release file not found."}, {status: 404}) };
+    const filePath = path.resolve(root, item?.path ?? "catalog.json");
+    if (!filePath.startsWith(root + path.sep) || !fs.existsSync(filePath)) return {error: Response.json({error: "Release file unavailable."}, {status: 404})};
+    const filename = path.basename(filePath);
+    return {file: {filePath, filename, revision: catalog.revision, sha256: item?.sha256, contentType: contentType(filename)}, stat: fs.statSync(filePath)};
+  }
   const reviewed = resolveReviewedFile(key, Object.fromEntries(Object.entries(rootFiles).map(([name, value]) => [name, value.filename])));
   if (reviewed) {
+    const version = key === "citation" && publicReleaseVersion(reviewed.revision);
+    if (version && url.searchParams.get("v") !== reviewed.sha256) {
+      const filePath = path.join(process.cwd(), "public", "citations", version, "CITATION.cff");
+      const sha256 = createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
+      return { file: { ...reviewed, filePath, sha256, contentType: contentType("CITATION.cff") }, stat: fs.statSync(filePath) };
+    }
     const stat = fs.statSync(reviewed.filePath);
     return { file: { ...reviewed, contentType: contentType(reviewed.filename) }, stat };
   }
@@ -132,7 +163,7 @@ function downloadHeaders(file: { filename: string; contentType: string; sha256?:
     "Accept-Ranges": "bytes",
     "Content-Type": file.contentType,
     "Content-Disposition": `attachment; filename="${file.filename}"`,
-    "Cache-Control": "public, max-age=3600",
+    "Cache-Control": "public, max-age=0, must-revalidate",
     "Last-Modified": stat.mtime.toUTCString(),
     "X-Content-Type-Options": "nosniff",
     "X-Accel-Buffering": "no",

@@ -1,3 +1,4 @@
+import { apiRecordValues } from "@/lib/apiRecordValues";
 import { NextResponse } from "next/server";
 import { getHostRegistryPreview } from "@/lib/hostRegistryPreview";
 import { getReaction } from "@/lib/reactenzdb";
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
   }
 
   const registry = getHostRegistryPreview();
-  if (!registry) return reject("Staging host registry is not mounted in this environment; validation is unavailable.", 503);
+  if (!registry) return reject("Host-model registry is not mounted in this environment; validation is unavailable.", 503);
   const selected = registry.filter((host) => releaseIds.includes(host.release_id));
   if (selected.length !== releaseIds.length || new Set(selected.map((host) => host.host_id)).size !== selected.length) {
     return reject("Selected releases must be distinct current registry hosts.");
@@ -48,13 +49,13 @@ export async function POST(request: Request) {
       // Deliberately no reaction × host lookup or inferred mapping status.
     };
   });
-  return NextResponse.json({
+  return NextResponse.json(await apiRecordValues({
     schema_version: "pathway-host-input-validation-v1",
     validation_only: true,
     all_record_ids_found: checked.every((step) => step.record_status === "FOUND"),
     mapping_publication_status: "RELEASED_IN_2026.09.1",
     selected_releases: selected.map((host) => ({ host_id: host.host_id, release_id: host.release_id, model_name: host.model_name })),
     steps: checked,
-    note: "Record identity and selected staging releases were checked. Requested pathway direction was not chemically validated. No reaction–host mapping, growth, pathway implementation or suitability was calculated.",
-  }, { headers });
+    note: "Record identity and selected model releases were checked. Requested pathway direction was not chemically validated. No reaction–host mapping, growth, pathway implementation or suitability was calculated.",
+  }), { headers });
 }

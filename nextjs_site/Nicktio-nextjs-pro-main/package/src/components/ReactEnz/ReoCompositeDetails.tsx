@@ -1,7 +1,10 @@
+import { publicRecordValues } from "@/lib/publicRecordValues";
+import { publicProteinAccession } from "@/lib/publicProteinAccession";
+import { chemicalText } from "@/lib/chemicalText";
 import { formatExperimentalConditions } from "@/lib/experimentalConditions";
 import Image from "next/image";
 import ReportedExperimentalObservations from "@/components/ReactEnz/ReportedExperimentalObservations";
-import Badge from "@/components/ReactEnz/Badge";
+import SimpleTable from "@/components/ReactEnz/AssociationDataTable";
 import ExperimentalExpressionEvidence from "@/components/ReactEnz/ExperimentalExpressionEvidence";
 import ExternalDbLink, { ExternalDbLinks } from "@/components/ReactEnz/ExternalDbLink";
 import McsaMechanismPanel from "@/components/ReactEnz/McsaMechanismPanel";
@@ -13,6 +16,7 @@ import { getExpressionEvidenceForEnzyme, getExpressionEvidenceForOrganism, getEx
 import { getReactionStandardizationBundle } from "@/lib/reaction-standardization";
 import { getEnzymeClusterMemberships } from "@/lib/sequenceClusters";
 import {
+  getAssociationKinetics,
   getAlphaFoldMappings,
   getEnzyme,
   getEnzymeAttributeEvidences,
@@ -60,15 +64,15 @@ export default function ReoCompositeDetails({ reactionId, biopartId, organismId 
   const organism = organismId ? getOrganism(organismId) : null;
   if (!reaction || !enzyme) return null;
 
-  const reactionCompounds = getReactionCompounds(reaction.reaction_id);
-  const reactionKinetics = getReactionKinetics(reaction.reaction_id, 80);
-  const reactionReferences = getReactionReferences(reaction.reaction_id, 80);
-  const reactionEvidence = getReactionAttributeEvidences(reaction.reaction_id, 100);
-  const reactionXrefs = withoutRdbsb(getReactionXrefs(reaction.reaction_id));
-  const reactionPathways = getReactionPathways(reaction.reaction_id);
-  const reactionStandardization = getReactionStandardizationBundle(reaction.reaction_id);
-  const reactionExpression = getExpressionEvidenceForReaction(reaction.reaction_id, reaction.reactenz_reaction_id, 12);
-  const reactionActivity = getReactionEvidenceBundle(reaction.reactenz_reaction_id, { limit: 30, pairLimit: 80 });
+  const reactionCompounds = publicRecordValues(getReactionCompounds(reaction.reaction_id));
+  const reactionKinetics = publicRecordValues(getReactionKinetics(reaction.reaction_id, 80));
+  const reactionReferences = publicRecordValues(getReactionReferences(reaction.reaction_id, 80));
+  const reactionEvidence = publicRecordValues(getReactionAttributeEvidences(reaction.reaction_id, 100));
+  const reactionXrefs = publicRecordValues(getReactionXrefs(reaction.reaction_id));
+  const reactionPathways = publicRecordValues(getReactionPathways(reaction.reaction_id));
+  const reactionStandardization = publicRecordValues(getReactionStandardizationBundle(reaction.reaction_id));
+  const reactionExpression = publicRecordValues(getExpressionEvidenceForReaction(reaction.reaction_id, reaction.reactenz_reaction_id, 12));
+  const reactionActivity = publicRecordValues(getReactionEvidenceBundle(reaction.reactenz_reaction_id, { limit: 30, pairLimit: 80 }));
   const reactionMcsa = {
     entries: getReactionMcsaEntries(reaction.reaction_id, 12),
     residues: getReactionMcsaResidues(reaction.reaction_id, 160),
@@ -78,19 +82,19 @@ export default function ReoCompositeDetails({ reactionId, biopartId, organismId 
     references: getReactionMcsaReferences(reaction.reaction_id, 160),
   };
 
-  const pdb = getPdbMappings(enzyme.biopart_id);
-  const alphafold = getAlphaFoldMappings(enzyme.biopart_id);
-  const enzymeKinetics = getEnzymeKinetics(enzyme.biopart_id, 80);
-  const enzymeReferences = getEnzymeReferences(enzyme.biopart_id, 100);
-  const enzymeEvidence = getEnzymeAttributeEvidences(enzyme.biopart_id, 80);
-  const enzymeXrefs = withoutRdbsb(getEnzymeXrefs(enzyme.biopart_id));
-  const enzymeChassis = getEnzymeChassis(enzyme.biopart_id);
-  const proteinAnnotation = getEnzymeProteinAnnotation(enzyme.biopart_id);
-  const domains = getEnzymeProteinDomains(enzyme.biopart_id, 80);
-  const features = getEnzymeProteinFeatures(enzyme.biopart_id, 80);
-  const families = getEnzymeClusterMemberships(enzyme.biopart_id, true);
-  const enzymeExpression = getExpressionEvidenceForEnzyme(enzyme.biopart_id, enzyme.reactenz_enzyme_id, 12);
-  const enzymeActivity = getEnzymeEvidenceBundle(enzyme.reactenz_enzyme_id, { limit: 30, pairLimit: 80 });
+  const pdb = publicRecordValues(getPdbMappings(enzyme.biopart_id));
+  const alphafold = publicRecordValues(getAlphaFoldMappings(enzyme.biopart_id));
+  const enzymeKinetics = publicRecordValues(getEnzymeKinetics(enzyme.biopart_id, 80));
+  const enzymeReferences = publicRecordValues(getEnzymeReferences(enzyme.biopart_id, 100));
+  const enzymeEvidence = publicRecordValues(getEnzymeAttributeEvidences(enzyme.biopart_id, 80));
+  const enzymeXrefs = publicRecordValues(getEnzymeXrefs(enzyme.biopart_id));
+  const enzymeChassis = publicRecordValues(getEnzymeChassis(enzyme.biopart_id));
+  const proteinAnnotation = publicRecordValues(getEnzymeProteinAnnotation(enzyme.biopart_id));
+  const domains = publicRecordValues(getEnzymeProteinDomains(enzyme.biopart_id, 80));
+  const features = publicRecordValues(getEnzymeProteinFeatures(enzyme.biopart_id, 80));
+  const families = publicRecordValues(getEnzymeClusterMemberships(enzyme.biopart_id, true));
+  const enzymeExpression = publicRecordValues(getExpressionEvidenceForEnzyme(enzyme.biopart_id, enzyme.reactenz_enzyme_id, 12));
+  const enzymeActivity = publicRecordValues(getEnzymeEvidenceBundle(enzyme.reactenz_enzyme_id, { limit: 30, pairLimit: 80 }));
   const enzymeMcsa = {
     entries: getEnzymeMcsaEntries(enzyme.biopart_id, 12),
     residues: getEnzymeMcsaResidues(enzyme.biopart_id, 160),
@@ -104,12 +108,19 @@ export default function ReoCompositeDetails({ reactionId, biopartId, organismId 
     ? Math.round(((organism.structured_enzyme_count ?? 0) / organism.enzyme_count) * 100)
     : 0;
 
+  const pairKinetics = publicRecordValues(getAssociationKinetics(reactionId, biopartId));
   return (
-    <div className="mt-12 space-y-16">
-      <EntitySection code="01 · R" eyebrow="Reaction detail" id="reo-reaction" title="Biochemical transformation">
+    <div>
+      {pairKinetics.length > 0 && (
+        <details id="reo-pair-kinetics" className="border-b border-border py-3 text-sm dark:border-dark_border">
+          <summary className="cursor-pointer py-1 font-semibold text-primary">Kinetics for this reaction–enzyme pair · {pairKinetics.length}</summary>
+          <div className="mt-3"><KineticTable rows={pairKinetics} previewRows={pairKinetics.length} /></div>
+        </details>
+      )}
+      <EntitySection id="reo-reaction" title="Reaction identity">
         <MetaGrid rows={[
           ["ReactEnzDB reaction ID", reaction.reactenz_reaction_id],
-          ["Internal reaction ID", reaction.reaction_id],
+          ["Cross references", reactionXrefs.length.toLocaleString()],
           ["Direction", reaction.reaction_direction || "Not curated"],
           ["Participants", reaction.participant_count.toLocaleString()],
           ["SMILES coverage", `${reaction.smiles_count}/${reaction.participant_count}`],
@@ -119,17 +130,18 @@ export default function ReoCompositeDetails({ reactionId, biopartId, organismId 
         ]} />
         <DetailBlock id="reo-reaction-function" title="Catalytic function">
           <p className="bg-hero-bg px-5 py-4 text-lg font-bold leading-8 text-midnight_text dark:bg-dark_b dark:text-white">{reaction.reaction_equation_display}</p>
-          {reaction.reaction_equation_raw && reaction.reaction_equation_raw !== reaction.reaction_equation_display ? <p className="mt-3 text-sm text-muted">Raw equation: {reaction.reaction_equation_raw}</p> : null}
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Identifier label="EC"><ExternalDbLinks db="ec" value={reaction.ec_number} /></Identifier>
             <Identifier label="Rhea"><ExternalDbLink db="rhea" value={reaction.rhea_id} /></Identifier>
             <Identifier label="KEGG"><ExternalDbLink db="kegg_reaction" value={reaction.kegg_reaction_id} /></Identifier>
             <Identifier label="MetaCyc"><ExternalDbLink db="metacyc_reaction" value={reaction.metacyc_reaction_id} /></Identifier>
-            <Identifier label="Cross references">{reactionXrefs.length.toLocaleString()}</Identifier>
           </div>
         </DetailBlock>
         <DetailBlock id="reo-reaction-identity" title="Reaction identity and mapping quality">
-          {reactionStandardization ? <ReactionStandardizationPanel bundle={reactionStandardization} /> : <Empty>No reaction-standardization record is available.</Empty>}
+          {reactionStandardization ? <details>
+            <summary className="cursor-pointer py-1 text-sm font-semibold text-primary">Show standardization and mapping details</summary>
+            <div className="mt-4"><ReactionStandardizationPanel bundle={reactionStandardization} showFingerprints={false} /></div>
+          </details> : <Empty>No reaction-standardization record is available.</Empty>}
         </DetailBlock>
         <DetailBlock id="reo-reaction-participants" title="Participants and structures">
           <div className="grid gap-7 lg:grid-cols-2">
@@ -143,30 +155,27 @@ export default function ReoCompositeDetails({ reactionId, biopartId, organismId 
         <DetailBlock id="reo-reaction-mechanism" title="Catalytic mechanism context"><McsaMechanismPanel {...reactionMcsa} scope="reaction" /></DetailBlock>
         <DetailBlock id="reo-reaction-activity" title="Reaction-specific activity evidence"><SpecificReactionEvidence bundle={reactionActivity} /></DetailBlock>
         <DetailBlock id="reo-reaction-expression" title="Expression evidence"><ExperimentalExpressionEvidence bundles={reactionExpression} title="Expression evidence linked through this reaction" /></DetailBlock>
-        <DetailBlock id="reo-reaction-kinetics" title="Kinetic parameters"><KineticTable rows={reactionKinetics} /></DetailBlock>
+        <DetailBlock id="reo-reaction-kinetics" title="Kinetic parameters linked to the reaction"><KineticTable rows={reactionKinetics} /></DetailBlock>
         <DetailBlock id="reo-reaction-evidence" title="Evidence, literature and external identifiers">
           <EvidenceAndReferences evidences={reactionEvidence} references={reactionReferences} xrefs={reactionXrefs} />
         </DetailBlock>
       </EntitySection>
 
-      <EntitySection code="02 · E" eyebrow="Enzyme detail" id="reo-enzyme" title="Catalytic candidate">
+      <EntitySection id="reo-enzyme" title="Enzyme identity">
         <MetaGrid rows={[
           ["ReactEnzDB enzyme ID", enzyme.reactenz_enzyme_id],
-          ["Internal biopart ID", enzyme.biopart_id],
           ["Enzyme name", enzyme.enzyme_name || "Not curated"],
           ["Gene", enzyme.gene_name_primary || "Not reported"],
-          ["Protein ID", enzyme.protein_id || "Not mapped"],
+          ["Organism", enzyme.organism || "Not reported"],
+          ["Protein ID", publicProteinAccession(enzyme.protein_id) || "Not mapped"],
           ["UniProt accession", enzyme.uniprot_accession || "Not mapped"],
           ["Sequence", enzyme.has_sequence ? `${enzyme.sequence_length ?? 0} aa` : "Not available"],
           ["Evidence", enzyme.evidence_label || "Not curated"],
         ]} />
         <DetailBlock id="reo-enzyme-names" title="Names and taxonomy">
           <MetaGrid rows={[
-            ["Protein / enzyme name", enzyme.enzyme_name || "Not curated"],
-            ["Gene name", enzyme.gene_name_primary || "Not reported"],
             ["UniProt entry", enzyme.uniprot_entry_name || "Not mapped"],
             ["UniProt mapping", enzyme.uniprot_mapping_method || "Not mapped"],
-            ["Source organism", enzyme.organism || "Not curated"],
             ["NCBI taxonomy ID", enzyme.taxonomy_id || "Not mapped"],
             ["Lineage", enzyme.lineage?.split(";").filter(Boolean).join(" / ") || "Not reported"],
             ["Chassis annotations", (enzyme.chassis_count ?? 0).toLocaleString()],
@@ -186,7 +195,7 @@ export default function ReoCompositeDetails({ reactionId, biopartId, organismId 
         <DetailBlock id="reo-enzyme-mechanism" title="Catalytic residues and mechanism"><McsaMechanismPanel {...enzymeMcsa} scope="enzyme" /></DetailBlock>
         <DetailBlock id="reo-enzyme-activity" title="Reaction-specific activity evidence"><SpecificReactionEvidence bundle={enzymeActivity} /></DetailBlock>
         <DetailBlock id="reo-enzyme-expression" title="Expression evidence"><ExperimentalExpressionEvidence bundles={enzymeExpression} title="Expression hosts and outcomes linked to this enzyme" /></DetailBlock>
-        <DetailBlock id="reo-enzyme-kinetics" title="Kinetic parameters"><KineticTable rows={enzymeKinetics} /></DetailBlock>
+        <DetailBlock id="reo-enzyme-kinetics" title="Kinetic parameters linked to the enzyme"><KineticTable rows={enzymeKinetics} /></DetailBlock>
         <ReportedExperimentalObservations biopartId={enzyme.biopart_id} />
         <DetailBlock id="reo-enzyme-structure" title="Protein structure"><StructureViewer pdb={pdb} alphafold={alphafold} /></DetailBlock>
         <DetailBlock id="reo-enzyme-chassis" title="Chassis annotations">
@@ -198,7 +207,7 @@ export default function ReoCompositeDetails({ reactionId, biopartId, organismId 
         </DetailBlock>
       </EntitySection>
 
-      <EntitySection code="PROVENANCE" eyebrow="Context, not a third association entity" id="reo-organism" title="Source-organism provenance">
+      <EntitySection id="reo-organism" title="Source-organism provenance">
         {organism ? <>
           <MetaGrid rows={[
             ["ReactEnzDB source-organism ID", organism.reactenz_organism_id],
@@ -225,20 +234,26 @@ export default function ReoCompositeDetails({ reactionId, biopartId, organismId 
   );
 }
 
-function withoutRdbsb<T extends { source_db?: string | null }>(rows: T[]): T[] {
-  return rows.filter((row) => !row.source_db?.toLowerCase().includes("rdbsb"));
-}
-
-function EntitySection({ code, eyebrow, id, title, children }: { code: string; eyebrow: string; id: string; title: string; children: React.ReactNode }) {
-  return <section className="scroll-mt-8" id={id}><div className="mb-2 flex flex-wrap items-end justify-between gap-4 border-l-2 border-primary bg-[linear-gradient(90deg,rgba(235,244,253,0.9),rgba(248,251,253,0.35))] px-6 py-6 dark:bg-dark_b"><div><p className="reactenz-eyebrow">{eyebrow}</p><h2 className="mt-2 !text-[36px]">{title}</h2></div><span className="font-mono text-sm font-black tracking-[0.18em] text-primary">{code}</span></div><div>{children}</div></section>;
+function EntitySection({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  return (
+    <section id={id} className="reactenz-detail-section scroll-mt-8 border-b border-border py-8 dark:border-dark_border">
+      <h2 className="mb-5">{title}</h2>
+      {children}
+    </section>
+  );
 }
 
 function DetailBlock({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
-  return <section className="reactenz-detail-section scroll-mt-8 border-b border-border py-8 last:border-b-0 dark:border-dark_border" id={id}><h3 className="mb-5 text-[26px] font-black leading-tight text-midnight_text dark:text-white">{title}</h3>{children}</section>;
+  return (
+    <section id={id} className="reactenz-detail-section scroll-mt-8 border-b border-border py-5 last:border-b-0 dark:border-dark_border">
+      <h3 className="mb-3 font-bold text-midnight_text dark:text-white">{title}</h3>
+      {children}
+    </section>
+  );
 }
 
 function MetaGrid({ rows }: { rows: Array<[string, string]> }) {
-  return <dl className="grid border-l border-t border-border dark:border-dark_border md:grid-cols-2 xl:grid-cols-4">{rows.map(([label, value]) => <div className="border-b border-r border-border p-5 dark:border-dark_border" key={label}><dt className="text-xs font-black uppercase tracking-[0.12em] text-muted">{label}</dt><dd className="mt-2 break-words font-semibold leading-7 text-midnight_text dark:text-white">{value}</dd></div>)}</dl>;
+  return <dl className="grid border-l border-t border-border dark:border-dark_border sm:grid-cols-2 xl:grid-cols-4">{rows.map(([label, value]) => <div className="border-b border-r border-border px-4 py-3 dark:border-dark_border" key={label}><dt className="text-xs font-black uppercase tracking-[0.12em] text-muted">{label}</dt><dd className="mt-2 break-words font-semibold leading-7 text-midnight_text dark:text-white">{value}</dd></div>)}</dl>;
 }
 
 function Identifier({ label, children }: { label: string; children: React.ReactNode }) {
@@ -246,15 +261,15 @@ function Identifier({ label, children }: { label: string; children: React.ReactN
 }
 
 function CompoundList({ title, compounds }: { title: string; compounds: ReturnType<typeof getReactionCompounds> }) {
-  return <div><h4 className="mb-4 text-lg font-black">{title}</h4><div className="divide-y divide-border border-y border-border dark:divide-dark_border dark:border-dark_border">{compounds.map((item) => { const src = imageUrl(item.image_path); return <div className="grid grid-cols-[76px_1fr] gap-4 py-4" key={`${item.compound_id}:${item.position_index}`}><div className="relative h-[68px] bg-white">{src ? <Image alt="" className="object-contain" fill sizes="76px" src={src} /> : null}</div><div><strong className="text-midnight_text dark:text-white">{item.compound_name || item.compound_id}</strong><p className="mt-1 font-mono text-xs text-muted">{item.compound_id}{item.formula ? ` · ${item.formula}` : ""}</p><p className="mt-2 break-all text-xs leading-5 text-muted">{item.smiles || "SMILES not available"}</p></div></div>; })}</div></div>;
+  return <div><h4 className="mb-4 text-lg font-black">{title}</h4><div className="divide-y divide-border border-y border-border dark:divide-dark_border dark:border-dark_border">{compounds.map((item) => { const src = imageUrl(item.image_path); return <div className="grid grid-cols-[76px_1fr] gap-4 py-4" key={`${item.compound_id}:${item.position_index}`}><div className="relative h-[68px] bg-white">{src ? <Image alt="" className="object-contain" fill sizes="76px" src={src} /> : null}</div><div><strong className="text-midnight_text dark:text-white">{chemicalText(item.compound_name || item.compound_id)}</strong><p className="mt-1 font-mono text-xs text-muted">{item.compound_id}{item.formula ? ` · ${item.formula}` : ""}</p><details className="mt-1 text-xs text-muted" hidden={!item.smiles}><summary className="cursor-pointer text-primary">SMILES</summary><p className="mt-1 break-all leading-5">{item.smiles}</p></details></div></div>; })}</div></div>;
 }
 
-function KineticTable({ rows }: { rows: KineticRow[] }) {
-  return rows.length ? <SimpleTable headings={["Parameter", "Value", "Subject", "Conditions", "Assignment"]} rows={rows.map((item) => [formatKineticParameterType(item.parameter_type), item.value_text || [item.value_numeric, item.unit].filter(Boolean).join(" ") || "Not reported", item.subject_name || "Not reported", formatExperimentalConditions(item.condition_text) || "Not reported", item.reaction_assignment_status || "Not curated"])} /> : <Empty>No kinetic parameters are available.</Empty>;
+function KineticTable({ rows, previewRows }: { rows: KineticRow[]; previewRows?: number }) {
+  return rows.length ? <SimpleTable previewRows={previewRows} headings={["Parameter", "Value", "Subject", "Conditions", "Assignment"]} rows={rows.map((item) => [formatKineticParameterType(item.parameter_type), item.value_text || [item.value_numeric, item.unit].filter(value => value != null && value !== "").join(" ") || "Not reported", item.subject_name || "Not reported", formatExperimentalConditions(item.condition_text) || "Not reported", item.reaction_assignment_status || "Not curated"])} /> : <Empty>No kinetic parameters are available.</Empty>;
 }
 
 function EvidenceAndReferences({ evidences, references, xrefs }: { evidences: AttributeEvidenceRow[]; references: ReferenceRow[]; xrefs: XrefRow[] }) {
-  return <div className="space-y-7">{evidences.length ? <SimpleTable headings={["Attribute", "Value", "External ID", "Literature"]} rows={evidences.map((item) => [item.attribute_name.replaceAll("_", " "), item.value_text || [item.value_numeric, item.unit].filter(Boolean).join(" ") || "Not reported", item.external_id || "—", item.pmids_json || "—"])} /> : <Empty>No field-level evidence is available.</Empty>}{references.length ? <SimpleTable headings={["PMID", "Citation"]} rows={references.map((item) => [item.pmid, item.citation_text || "Citation text not available"])} /> : null}{xrefs.length ? <SimpleTable headings={["Database", "Identifier"]} rows={xrefs.map((item) => [item.xref_db, item.xref_value])} /> : null}</div>;
+  return <div className="space-y-7">{evidences.length ? <SimpleTable headings={["Attribute", "Value", "External ID", "Literature"]} rows={evidences.map((item) => [item.attribute_name.replaceAll("_", " "), item.value_text || [item.value_numeric, item.unit].filter(value => value != null && value !== "").join(" ") || "Not reported", item.external_id || "—", item.pmids_json || "—"])} /> : <Empty>No field-level evidence is available.</Empty>}{references.length ? <SimpleTable headings={["PMID", "Citation"]} rows={references.map((item) => [item.pmid, item.citation_text || "Citation text not available"])} /> : null}{xrefs.length ? <SimpleTable headings={["Database", "Identifier"]} rows={xrefs.map((item) => [item.xref_db, item.xref_url ? <a className="text-primary underline" href={item.xref_url}>{item.xref_value || "Source record"}</a> : item.xref_value])} /> : null}</div>;
 }
 
 function AnnotationSummary({ annotation }: { annotation: ReturnType<typeof getEnzymeProteinAnnotation> }) {
@@ -264,10 +279,6 @@ function AnnotationSummary({ annotation }: { annotation: ReturnType<typeof getEn
 
 function Metric({ value, label }: { value: number; label: string }) {
   return <div className="border-l-2 border-primary/45 pl-4"><div className="text-3xl font-black text-midnight_text dark:text-white">{Number(value).toLocaleString()}</div><div className="mt-1 text-xs font-black uppercase tracking-[0.1em] text-muted">{label}</div></div>;
-}
-
-function SimpleTable({ headings, rows }: { headings: string[]; rows: string[][] }) {
-  return <div className="overflow-x-auto border border-border dark:border-dark_border"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-hero-bg text-xs uppercase tracking-[0.1em] text-muted dark:bg-dark_b"><tr>{headings.map((item) => <th className="px-4 py-3" key={item}>{item}</th>)}</tr></thead><tbody className="divide-y divide-border dark:divide-dark_border">{rows.map((row, rowIndex) => <tr className="align-top transition-colors hover:bg-primary/[0.025]" key={rowIndex}>{row.map((item, index) => <td className="max-w-[440px] break-words px-4 py-3 leading-6" key={index}>{item}</td>)}</tr>)}</tbody></table></div>;
 }
 
 function Empty({ children }: { children: React.ReactNode }) {

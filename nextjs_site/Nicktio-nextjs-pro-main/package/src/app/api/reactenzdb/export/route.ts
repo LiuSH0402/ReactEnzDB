@@ -1,8 +1,16 @@
+import { historicalRecordIds } from "@/lib/apiRecordValues";
+import { publicRecordValues } from "@/lib/publicRecordValues";
+import { getCompleteEvidenceBundle } from "@/lib/evidence-release";
+import { evidenceExportRows } from "@/lib/evidenceExport";
+import { getAllEnzymeAnnotations } from "@/lib/enzymeAnnotations";
+import { spreadsheetXml } from "@/lib/spreadsheetXml";
 import crypto from "node:crypto";
 import { projectExportValue } from "@/lib/exportPresentation.mjs";
+import { publicProteinAccession } from "@/lib/publicProteinAccession";
 import { gzipSync } from "node:zlib";
 import {
   getAlphaFoldMappings,
+  getRejectedAlphaFoldMappings,
   getChassis,
   getChassisRecords,
   getEnzyme,
@@ -11,6 +19,8 @@ import {
   getEnzymeChassis,
   getEnzymeKineticExternalChecks,
   getEnzymeKinetics,
+  getKineticSourceAnnotations,
+  getKineticCounts,
   getEnzymeMcsaCompounds,
   getEnzymeMcsaEntries,
   getEnzymeMcsaMechanisms,
@@ -28,6 +38,7 @@ import {
   getReactionCompoundMnxMappings,
   getReactionCompounds,
   getReactionEnzymes,
+  getReactionSourceOrganisms,
   getReactionKineticExternalChecks,
   getReactionKinetics,
   getReactionMcsaCompounds,
@@ -40,6 +51,7 @@ import {
   getReactionXrefs,
   searchChassisPage,
   searchEnzymes,
+  browseDefaultSort,
   searchEnzymesPage,
   searchOrganismsPage,
   searchReactions,
@@ -61,6 +73,19 @@ type ExportTable = {
   columns: string[];
   rows: unknown[][];
 };
+
+function publicIdTable(table: ExportTable): ExportTable {
+  const columnNames: Record<string, string> = { reaction_id: "reactenz_reaction_id", biopart_id: "reactenz_enzyme_id",
+    "Internal reaction ID": "ReactEnzDB ID", "Biopart ID": "ReactEnzDB ID" };
+  const positions = table.columns.map((col, index) => ({ col, index, label: columnNames[col] ?? col }))
+    .filter(({ col, label }) => col === label || !table.columns.includes(label));
+  const rows = table.rows.map(row => positions.map(({col,index}) => {
+    const value = row[index];
+    if (col === "xref_value" && typeof value === "string" && /^OEN[AC]\d+$/i.test(value)) return "";
+    return typeof value === "string" && /^(?:protein_id|protein id)$/i.test(col) ? publicProteinAccession(value) : value;
+  }));
+  return { name: table.name, columns: positions.map(p => p.label), rows: publicRecordValues(rows) };
+}
 
 const MAX_EXPORT_ROWS = 250000;
 
@@ -175,8 +200,10 @@ function selectedColumns<T>(allColumns: ExportColumn<T>[], params: URLSearchPara
     .filter(Boolean);
   if (!requested.length) return allColumns;
   const requestedSet = new Set(requested);
+  const unknown = requested.filter(id => !allColumns.some(column => column.id === id));
+  if (unknown.length) throw new Error(`Unknown export columns: ${unknown.join(", ")}. Choose columns from the list page.`);
   const selected = allColumns.filter((column) => requestedSet.has(column.id));
-  return selected.length ? selected : allColumns;
+  return selected;
 }
 
 function selectedIds(params: URLSearchParams): Set<string> | null {
@@ -208,9 +235,11 @@ function listExport(type: string, params: URLSearchParams): { filename: string; 
       dataset: single(params, "dataset") || "all",
       direction: single(params, "direction") || "all",
       complete: boolFilter(single(params, "complete")),
+      organismId: single(params, "organismId"),
+      chassisId: single(params, "chassisId"),
       organism: single(params, "organism"),
       chassis: single(params, "chassis"),
-      sort: single(params, "sort") || "completeness",
+      sort: single(params, "sort") || browseDefaultSort.reactions,
       dir: single(params, "dir") || "desc",
       ec: single(params, "ec"),
       rhea: single(params, "rhea"),
@@ -243,12 +272,16 @@ function listExport(type: string, params: URLSearchParams): { filename: string; 
     const sequence = single(params, "sequence") || "all";
     const rows = filterSelected(searchEnzymesPage({
       q: single(params, "q"),
+      kineticType: single(params, "kineticType"),
+      kineticSource: single(params, "kineticSource"),
       sequenceOnly: single(params, "sequence") === "true",
       sequence,
+      organismId: single(params, "organismId"),
+      chassisId: single(params, "chassisId"),
       organism: single(params, "organism"),
       reactionId: single(params, "reactionId"),
       chassis: single(params, "chassis"),
-      sort: single(params, "sort") || "completeness",
+      sort: single(params, "sort") || browseDefaultSort.enzymes,
       dir: single(params, "dir") || "desc",
       gene: single(params, "gene"),
       taxonomy: single(params, "taxonomy"),
@@ -276,6 +309,7 @@ function listExport(type: string, params: URLSearchParams): { filename: string; 
       minEvidenceScore: single(params, "minEvidenceScore"),
       maxEvidenceScore: single(params, "maxEvidenceScore"),
       minStructureConfidenceScore: single(params, "minStructureConfidenceScore"),
+      maxStructureConfidenceScore: single(params, "maxStructureConfidenceScore"),
       limit: MAX_EXPORT_ROWS,
     }).rows, params, (row) => row.reactenz_enzyme_id);
     return { filename: "reactenzdb_enzymes.xls", tables: [makeTable("Enzymes", rows, selectedColumns(enzymeColumns, params))] };
@@ -327,7 +361,10 @@ function listExport(type: string, params: URLSearchParams): { filename: string; 
 }
 
 function objectTable(name: string, inputRows: Record<string, unknown>[]): ExportTable {
-  const rows = inputRows.map(row => projectExportValue(row)).filter(row => row !== null) as Record<string, unknown>[];
+  // These sheets read only the newly reviewed public projection, which excludes raw text/private paths and explicit KEGG attributes.
+  // Preserve its approved references, source-version qualifiers and numeric conditions exactly across API and Excel.
+  const annotationSheets = new Set(["Annotation count scopes", "Coding DNA", "DNA sequence parts", "DNA sources", "Enzyme annotations", "Annotation constructs"]);
+  const rows = annotationSheets.has(name) ? inputRows : inputRows.map(row => projectExportValue(row)).filter(row => row !== null) as Record<string, unknown>[];
   const columns = Array.from(new Set(rows.flatMap((row) => Object.keys(row))));
   return {
     name,
@@ -339,18 +376,29 @@ function objectTable(name: string, inputRows: Record<string, unknown>[]): Export
   };
 }
 
+function assayExportTables(target: "reaction" | "enzyme", id: string): ExportTable[] {
+  const bundle = getCompleteEvidenceBundle(target, id);
+  return [
+    objectTable("Assay evidence count scopes", [{ ...bundle.counting, scope: bundle.assertion_scope, source_evidence_revision: bundle.release.metadata.release_version ?? null, counting_boundary: "Source records and repeated source groups are not independent experiments. Review states and source identifiers are retained." }]),
+    objectTable("Assay source records", evidenceExportRows(bundle)),
+  ];
+}
+
 function detailExport(type: string, id: string): { filename: string; tables: ExportTable[] } {
   if (type === "reaction-detail") {
     const reaction = getReaction(id);
     if (!reaction) throw new Error("Reaction not found.");
     const standardization = getReactionStandardizationBundle(reaction.reaction_id);
+    const sourceOrganisms = getReactionSourceOrganisms(reaction.reaction_id);
     const reactionCentres = standardization?.atom_mappings
       .map((mapping) => mapping.reaction_centre)
       .filter((centre) => centre !== null) ?? [];
     return {
       filename: `reactenzdb_${reaction.reactenz_reaction_id}.xls`,
       tables: [
-        objectTable("Reaction summary", [reaction as unknown as Record<string, unknown>]),
+        objectTable("Reaction summary", [{ ...reaction, source_organism_count: sourceOrganisms.length }]),
+        ...assayExportTables("reaction", reaction.reactenz_reaction_id),
+        objectTable("Source organisms", sourceOrganisms),
         objectTable("Normalized identity", standardization ? [standardization.standardization as unknown as Record<string, unknown>] : []),
         objectTable("Normalized participants", standardization?.participants as unknown as Record<string, unknown>[] ?? []),
         objectTable("Mass and charge balance", standardization?.balances as unknown as Record<string, unknown>[] ?? []),
@@ -369,6 +417,8 @@ function detailExport(type: string, id: string): { filename: string; tables: Exp
         objectTable("M-CSA references", getReactionMcsaReferences(reaction.reaction_id, MAX_EXPORT_ROWS) as unknown as Record<string, unknown>[]),
         objectTable("Enzymes", getReactionEnzymes(reaction.reaction_id, MAX_EXPORT_ROWS) as unknown as Record<string, unknown>[]),
         objectTable("Kinetics", getReactionKinetics(reaction.reaction_id, MAX_EXPORT_ROWS) as unknown as Record<string, unknown>[]),
+        objectTable("Kinetic sources", getKineticSourceAnnotations("reaction", reaction.reaction_id, MAX_EXPORT_ROWS)),
+        objectTable("Kinetic count scopes", [{ ...getKineticCounts("reaction", reaction.reaction_id), scope: "Parameter records group repeated source annotations by reported fields. Source counts are not independent experiments; only explicit reaction assignments are linked." }]),
         objectTable("Kinetic external checks", getReactionKineticExternalChecks(reaction.reaction_id, MAX_EXPORT_ROWS) as unknown as Record<string, unknown>[]),
         objectTable("Attribute external checks", getReactionAttributeExternalChecks(reaction.reaction_id, MAX_EXPORT_ROWS) as unknown as Record<string, unknown>[]),
         objectTable("Chassis", getReactionChassis(reaction.reaction_id) as unknown as Record<string, unknown>[]),
@@ -381,14 +431,29 @@ function detailExport(type: string, id: string): { filename: string; tables: Exp
     const enzyme = getEnzyme(id);
     if (!enzyme) throw new Error("Enzyme not found.");
     const reported = getReportedExperimentalObservations(enzyme.biopart_id);
+    const annotations = getAllEnzymeAnnotations(enzyme.biopart_id);
+    const dna = annotations.records.filter(row => row.kind === "coding_dna");
+    const dnaMetadata = dna.map(row => { const { dna_sequence, ...metadata } = row.record; return { ...metadata, sequence_parts: Math.ceil(String(dna_sequence).length / 12000), fasta_url: `/api/reactenzdb/enzymes/${enzyme.reactenz_enzyme_id}/annotations?format=fasta` }; });
+    const dnaParts = dna.flatMap(row => { const sequence = String(row.record.dna_sequence); return (sequence.match(/.{1,12000}/g) ?? []).map((part, index) => ({ coding_sequence_id: row.annotation_id, reactenz_enzyme_id: enzyme.reactenz_enzyme_id, part_index: index + 1, start_base: index * 12000 + 1, end_base: index * 12000 + part.length, dna_sequence: part })); });
+    const annotationRecords = annotations.records.filter(row => row.kind !== "coding_dna").map(row => ({ ...row.record, annotation_kind: row.kind, source_links_json: JSON.stringify(row.sources) }));
+    const constructs = Array.from(new Map(annotations.records.filter(row => row.construct).map(row => [String(row.construct!.construct_id), row.construct!])).values());
     return {
       filename: `reactenzdb_${enzyme.reactenz_enzyme_id}.xls`,
       tables: [
         objectTable("Enzyme summary", [enzyme as unknown as Record<string, unknown>]),
+        ...assayExportTables("enzyme", enzyme.reactenz_enzyme_id),
+        objectTable("Annotation count scopes", [{ revision: annotations.revision, total: annotations.total, counts_json: JSON.stringify(annotations.by_kind), scope: "Annotation and construct-specific outcome counts are not independent experiments. Long DNA is stored in ordered sequence parts of at most 12000 bases; concatenate parts per coding_sequence_id and part_index." }]),
+        objectTable("Coding DNA", dnaMetadata),
+        objectTable("DNA sequence parts", dnaParts),
+        objectTable("DNA sources", dna.flatMap(row => row.sources.map(source => ({ coding_sequence_id: row.annotation_id, ...source })))),
+        objectTable("Enzyme annotations", annotationRecords),
+        objectTable("Annotation constructs", constructs),
         objectTable("Reported expression yields", reported.expression as unknown as Record<string, unknown>[]),
         objectTable("Reported stability", reported.stability as unknown as Record<string, unknown>[]),
         objectTable("Reactions", getEnzymeReactions(enzyme.biopart_id, MAX_EXPORT_ROWS) as unknown as Record<string, unknown>[]),
         objectTable("Kinetics", getEnzymeKinetics(enzyme.biopart_id, MAX_EXPORT_ROWS) as unknown as Record<string, unknown>[]),
+        objectTable("Kinetic sources", getKineticSourceAnnotations("enzyme", enzyme.biopart_id, MAX_EXPORT_ROWS)),
+        objectTable("Kinetic count scopes", [{ ...getKineticCounts("enzyme", enzyme.biopart_id), scope: "Parameter records group repeated source annotations by reported fields. Source counts are not independent experiments; only explicit reaction assignments are linked." }]),
         objectTable("Kinetic external checks", getEnzymeKineticExternalChecks(enzyme.biopart_id, MAX_EXPORT_ROWS) as unknown as Record<string, unknown>[]),
         objectTable("Attribute external checks", getEnzymeAttributeExternalChecks(enzyme.biopart_id, MAX_EXPORT_ROWS) as unknown as Record<string, unknown>[]),
         objectTable("Structure confidence", [getEnzymeStructureConfidence(enzyme.biopart_id)].filter(Boolean) as unknown as Record<string, unknown>[]),
@@ -402,6 +467,7 @@ function detailExport(type: string, id: string): { filename: string; tables: Exp
         objectTable("AlphaFold mappings", getAlphaFoldMappings(enzyme.biopart_id) as unknown as Record<string, unknown>[]),
         objectTable("Chassis", getEnzymeChassis(enzyme.biopart_id) as unknown as Record<string, unknown>[]),
         objectTable("External links", getEnzymeXrefs(enzyme.biopart_id) as unknown as Record<string, unknown>[]),
+        objectTable("Rejected AlphaFold attempts", getRejectedAlphaFoldMappings(enzyme.biopart_id) as unknown as Record<string, unknown>[]),
       ],
     };
   }
@@ -413,8 +479,8 @@ function detailExport(type: string, id: string): { filename: string; tables: Exp
       filename: `reactenzdb_${organism.reactenz_organism_id}.xls`,
       tables: [
         objectTable("Organism summary", [organism as unknown as Record<string, unknown>]),
-        makeTable("Reactions", searchReactions({ organism: organism.organism, complete: false, limit: MAX_EXPORT_ROWS }), reactionColumns),
-        makeTable("Enzymes", searchEnzymes({ organism: organism.organism, sequenceOnly: false, limit: MAX_EXPORT_ROWS }), enzymeColumns),
+        makeTable("Reactions", searchReactions({ organismId: organism.reactenz_organism_id, limit: MAX_EXPORT_ROWS }), reactionColumns),
+        makeTable("Enzymes", searchEnzymes({ organismId: organism.reactenz_organism_id, limit: MAX_EXPORT_ROWS }), enzymeColumns),
       ],
     };
   }
@@ -427,8 +493,8 @@ function detailExport(type: string, id: string): { filename: string; tables: Exp
       tables: [
         objectTable("Chassis summary", [chassis as unknown as Record<string, unknown>]),
         objectTable("Relation records", getChassisRecords(chassis.label, MAX_EXPORT_ROWS) as unknown as Record<string, unknown>[]),
-        makeTable("Reactions", searchReactions({ chassis: chassis.label, complete: false, limit: MAX_EXPORT_ROWS }), reactionColumns),
-        makeTable("Enzymes", searchEnzymes({ chassis: chassis.label, sequenceOnly: false, limit: MAX_EXPORT_ROWS }), enzymeColumns),
+        makeTable("Reactions", searchReactions({ chassisId: chassis.reactenz_chassis_id, limit: MAX_EXPORT_ROWS }), reactionColumns),
+        makeTable("Enzymes", searchEnzymes({ chassisId: chassis.reactenz_chassis_id, limit: MAX_EXPORT_ROWS }), enzymeColumns),
       ],
     };
   }
@@ -443,34 +509,6 @@ function escapeHtml(value: unknown): string {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-}
-
-function xlsDocument(title: string, tables: ExportTable[]): string {
-  const sheets = tables.map((table) => {
-    const header = table.columns.map((column) => `<th>${escapeHtml(column)}</th>`).join("");
-    const body = table.rows
-      .map((row) => `<tr>${row.map((cell) => `<td style="mso-number-format:'\\@';">${escapeHtml(cell)}</td>`).join("")}</tr>`)
-      .join("");
-    return `
-      <h2>${escapeHtml(table.name)}</h2>
-      <table border="1">
-        <thead><tr>${header}</tr></thead>
-        <tbody>${body}</tbody>
-      </table>
-      <br/>
-    `;
-  });
-
-  return `<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>${escapeHtml(title)}</title>
-</head>
-<body>
-  ${sheets.join("\n")}
-</body>
-</html>`;
 }
 
 function tsvCell(value: unknown): string {
@@ -491,13 +529,26 @@ function compressedTsv(table: ExportTable): Buffer {
 }
 
 export async function GET(request: Request) {
+  return exportResponse(new URL(request.url).searchParams);
+}
+
+export async function POST(request: Request) {
+  if (!request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded")) {
+    return Response.json({ error: "Expected URL-encoded export options." }, { status: 415 });
+  }
+  return exportResponse(new URLSearchParams(await request.text()));
+}
+
+async function exportResponse(params: URLSearchParams) {
   try {
-    const url = new URL(request.url);
-    const type = single(url.searchParams, "type");
-    const id = single(url.searchParams, "id");
-    const exportData = id ? detailExport(type, id) : listExport(type, url.searchParams);
-    const format = single(url.searchParams, "format");
-    const useCompressedTsv = !id && (format === "tsv.gz" || (type === "enzymes" && format !== "xls"));
+    const type = single(params, "type");
+    const id = single(params, "id");
+    const format = single(params, "format");
+    if (format && !["xml", "tsv.gz", "xls"].includes(format)) throw new Error("Unsupported export format. Choose xml or tsv.gz.");
+    if (id && format === "tsv.gz") throw new Error("Record-detail exports contain multiple worksheets. Choose format=xml for Excel XML.");
+    const exportData = id ? detailExport(type, id) : listExport(type, params);
+    if (!(await historicalRecordIds()) || single(params, "idScheme") === "public") exportData.tables = exportData.tables.map(publicIdTable);
+    const useCompressedTsv = !id && (format === "tsv.gz" || (type === "enzymes" && format !== "xls" && format !== "xml"));
     if (useCompressedTsv) {
       const body = compressedTsv(exportData.tables[0]);
       const filename = exportData.filename.replace(/\.xls$/i, ".tsv.gz");
@@ -511,12 +562,12 @@ export async function GET(request: Request) {
         },
       });
     }
-    const body = xlsDocument(exportData.filename, exportData.tables);
+    const body = spreadsheetXml(exportData.tables);
 
     return new Response(body, {
       headers: {
         "Content-Type": "application/vnd.ms-excel; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${exportData.filename}"`,
+        "Content-Disposition": `attachment; filename="${exportData.filename.replace(/\.xls$/i, ".xml")}"`,
         "Cache-Control": "no-store",
       },
     });

@@ -1,4 +1,3 @@
-import { releasePath } from "@/lib/paths";
 import path from "node:path";
 import { apiError, apiJson, intParam, requestUrl, textParam } from "@/lib/reactenzdb-api";
 import { parseSearchQuery } from "@/lib/reactenzdb";
@@ -7,7 +6,7 @@ import { querySqlite } from "@/lib/sqlite";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const MODEL_READY_DB_PATH = releasePath("model_ready_dataset.sqlite");
+const MODEL_READY_DB_PATH = path.resolve(process.cwd(), "../../../web_release/model_ready_dataset.sqlite");
 
 type ExternalValidationFilter = "any" | "brenda_exact" | "sabio_rk_exact" | "either_exact" | "both_exact";
 

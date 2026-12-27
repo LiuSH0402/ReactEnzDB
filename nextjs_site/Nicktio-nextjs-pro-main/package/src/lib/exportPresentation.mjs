@@ -11,7 +11,12 @@ export function projectExportValue(value) {
       return JSON.stringify(projectExportValue(parsed));
     } catch { return value; }
   }
-  if (Array.isArray(value)) return value.map(projectExportValue).filter(v => v !== null);
+  if (Array.isArray(value)) return value.flatMap(item => {
+    const projected = projectExportValue(item);
+    // Preserve literal nulls and tuple positions. A null returned for an
+    // excluded source object is still removed by the existing scope rule.
+    return projected === null && item !== null ? [] : [projected];
+  });
   if (!value || typeof value !== "object") return value;
   const identifierKeys = new Set(["source", "source_db", "id", "entity_type", "entity_id", "identifier_namespace", "xref_db", "xref_value", "xref_url", "url", "link"]);
   const identifierRecord = Boolean((value.xref_db && value.xref_value) || (value.source && value.id)) && Object.keys(value).every(key => identifierKeys.has(key));

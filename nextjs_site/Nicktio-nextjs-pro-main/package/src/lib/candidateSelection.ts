@@ -1,9 +1,9 @@
-import { releasePath } from "@/lib/paths";
 import fs from "node:fs";
+import { publicProteinAccession } from "@/lib/publicProteinAccession";
 import path from "node:path";
 import { querySqlite, querySqliteParams } from "@/lib/sqlite";
 
-const CANDIDATE_DB = releasePath("advanced_candidate_selection.sqlite");
+const CANDIDATE_DB = path.resolve(process.cwd(), "../../../web_release/advanced_candidate_selection.sqlite");
 
 export const candidateModes = [
   "best-supported",
@@ -196,7 +196,7 @@ export function getCandidateSet(reactionId: string, mode: CandidateMode, limit =
   return selected.slice(0, safeLimit).map((row) => ({ ...row, recommendation_reason: reason(row, mode) }));
 }
 
-export function candidateSetTsv(rows: CandidateSelectionRow[], mode: CandidateMode): string {
+export function candidateSetTsv(rows: CandidateSelectionRow[], mode: CandidateMode, publicIds = false): string {
   const columns: Array<keyof CandidateSelectionRow | "selection_mode"> = [
     "selection_mode", "reactenz_reaction_id", "reaction_id", "reactenz_enzyme_id", "biopart_id",
     "enzyme_name", "organism", "taxonomy_id", "protein_id", "sequence_length", "is_known_active",
@@ -208,8 +208,9 @@ export function candidateSetTsv(rows: CandidateSelectionRow[], mode: CandidateMo
     "active_site_count", "mcsa_count", "species", "genus", "phylum", "recommendation_reason",
   ];
   const clean = (value: unknown) => String(value ?? "").replaceAll("\t", " ").replaceAll("\r", " ").replaceAll("\n", " ");
+  const visible = publicIds ? columns.filter(col => col !== "reaction_id" && col !== "biopart_id") : columns;
   return [
-    columns.join("\t"),
-    ...rows.map((row) => columns.map((column) => clean(column === "selection_mode" ? mode : row[column])).join("\t")),
+    visible.join("\t"),
+    ...rows.map((row) => visible.map((column) => clean(column === "selection_mode" ? mode : column === "protein_id" && publicIds ? publicProteinAccession(row.protein_id) : row[column])).join("\t")),
   ].join("\n");
 }

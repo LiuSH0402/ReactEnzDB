@@ -1,3 +1,4 @@
+import { chemicalText } from "@/lib/chemicalText";
 import Badge from "@/components/ReactEnz/Badge";
 import DataStatus from "@/components/ReactEnz/DataStatus";
 import type {
@@ -48,7 +49,7 @@ export default function McsaMechanismPanel({ entries, residues, mechanisms, step
         </div>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className={entries.length > 1 ? "grid gap-4 xl:grid-cols-2" : "grid gap-4"}>
         {entries.map((entry) => {
           const entryMechanisms = mechanisms.filter((item) => item.mcsa_id === entry.mcsa_id);
           const entryCompounds = compounds.filter((item) => item.mcsa_id === entry.mcsa_id);
@@ -132,7 +133,7 @@ function CompoundList({ compounds }: { compounds: McsaCompoundRow[] }) {
       <div className="flex flex-wrap gap-2 text-xs">
         {compounds.slice(0, 12).map((compound) => (
           <span key={compound.mcsa_compound_id} className="rounded-full bg-primary/10 px-2.5 py-1 font-semibold text-primary">
-            {compound.compound_type ?? "compound"}: {compound.compound_name ?? compound.chebi_id ?? "not named"}
+            {compound.compound_type ?? "compound"}: {chemicalText(compound.compound_name ?? compound.chebi_id ?? "not named")}
           </span>
         ))}
       </div>

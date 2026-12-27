@@ -5,6 +5,8 @@ import path from "node:path";
 import { NextResponse } from "next/server";
 import { acquireModelQueueSlot, ModelQueueAbortedError, type ModelQueueSlot } from "@/lib/modelQueue";
 import { getRetrosynthesisToolRegistry } from "@/lib/retrosynthesisToolRegistry";
+import { rateLimitClientKey } from "@/lib/rateLimitClientKey.mjs";
+import { filterPrecursorPredictions } from "@/lib/filterPrecursorPredictions";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -18,20 +20,20 @@ const REQUEST_WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 3;
 const requests = new Map<string, { count: number; resetAt: number }>();
 
-type Predictor = "gsetretro" | "readretro" | "bionavi_np";
+type Predictor = "gsetretro" | "readretro" | "biog2g";
 
-function clientKey(request: Request): string {
-  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "local";
-}
-
-function mayRun(request: Request): { allowed: boolean; retryAfter?: number } {
+function mayRun(request: Request, lookup: boolean): { allowed: boolean; retryAfter?: number } {
   const now = Date.now();
-  const key = clientKey(request);
+  const key = (lookup ? "lookup:" : "model:") + rateLimitClientKey(request);
+  for (const [address, bucket] of requests) {
+    if (bucket.resetAt <= now) requests.delete(address);
+  }
   const current = requests.get(key);
+  if (!current && requests.size >= 2048) return { allowed: false, retryAfter: 60 };
   const bucket = !current || current.resetAt <= now ? { count: 0, resetAt: now + REQUEST_WINDOW_MS } : current;
   bucket.count += 1;
   requests.set(key, bucket);
-  if (bucket.count > MAX_REQUESTS_PER_WINDOW) return { allowed: false, retryAfter: Math.ceil((bucket.resetAt - now) / 1000) };
+  if (bucket.count > (lookup ? 30 : MAX_REQUESTS_PER_WINDOW)) return { allowed: false, retryAfter: Math.ceil((bucket.resetAt - now) / 1000) };
   return { allowed: true };
 }
 
@@ -43,21 +45,32 @@ function jsonError(message: string, status: number, retryAfter?: number) {
 }
 
 export async function POST(request: Request) {
-  const access = mayRun(request);
-  if (!access.allowed) return jsonError("Prediction limit reached. Please try again shortly.", 429, access.retryAfter);
-
   let queueSlot: ModelQueueSlot | null = null;
   try {
     const body = await request.json() as { tool?: string; target?: string; topK?: number };
     const tool = body.tool as Predictor;
-    const target = body.target?.trim() ?? "";
+    const access = mayRun(request, tool === "biog2g");
+    if (!access.allowed) return jsonError("Prediction limit reached. Please try again shortly.", 429, access.retryAfter);
+    const target = typeof body.target === "string" ? body.target.trim() : "";
     const topK = Math.max(1, Math.min(Math.floor(Number(body.topK) || 5), MAX_TOP_K));
-    if (!(["gsetretro", "readretro", "bionavi_np"] as string[]).includes(tool)) return jsonError("Unknown predictor.", 400);
+    if (!(["gsetretro", "readretro", "biog2g"] as string[]).includes(tool)) return jsonError("Unknown predictor.", 400);
+    if (tool === "biog2g" && body.topK !== undefined && (!Number.isInteger(body.topK) || body.topK < 1 || body.topK > MAX_TOP_K)) return jsonError("Choose between 1 and 10 precursor sets.", 400);
     if (!target || target.length > MAX_TARGET_LENGTH) return jsonError("Provide one valid target SMILES under 2,000 characters.", 400);
 
+    if (tool === "biog2g" && !getRetrosynthesisToolRegistry().tools.some(entry => entry.tool_id === tool)) return jsonError("BioG2G is unavailable.", 503);
     queueSlot = await acquireModelQueueSlot(`reactenzdb:${tool}`, request.signal);
     let payload: Record<string, unknown>;
-    if (PREDICTION_SERVICE_URL) {
+    if (tool === "biog2g") {
+      const python = process.env.REACTENZDB_PYTHON ?? "python3";
+      const script = path.join(process.cwd(), "scripts", "biog2g_lookup.py");
+      const { stdout } = await execFileAsync(python, [script, JSON.stringify({ target, topK })], {
+        encoding: "utf8", timeout: 15000, maxBuffer: 128 * 1024, windowsHide: true,
+      });
+      const { status, ...result } = JSON.parse(stdout);
+      if (status === 400 || status === 422) return jsonError(result.error, status);
+      if (status !== 200 || !Array.isArray(result.predictions)) throw new Error("Invalid lookup result");
+      payload = result;
+    } else if (PREDICTION_SERVICE_URL) {
       const response = await fetch(`${PREDICTION_SERVICE_URL}/predict`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -86,6 +99,7 @@ export async function POST(request: Request) {
       });
       payload = JSON.parse(stdout.trim()) as Record<string, unknown>;
     }
+    payload = await filterPrecursorPredictions(payload);
     const registry = getRetrosynthesisToolRegistry();
     const identity = registry.tools.find((item) => item.tool_id === tool);
     return NextResponse.json({

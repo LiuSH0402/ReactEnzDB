@@ -5,7 +5,7 @@ import { getHostRegistryPreview, type HostRegistryPreviewRow } from "@/lib/hostR
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "Compare host model records · staging preview",
+  title: "Compare host model records",
   description: "Side-by-side host identity and selected model records; no reaction coverage or host suitability comparison.",
   alternates: { canonical: "/hosts/compare" },
 };
@@ -16,9 +16,9 @@ function one(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
 }
 
-function display(value: string | number | null): string {
+function display(value: string | number | null, humanize = false): string {
   if (value === null || value === "") return "Not recorded";
-  return typeof value === "number" ? value.toLocaleString() : value.replaceAll("_", " ");
+  return typeof value === "number" ? value.toLocaleString() : humanize ? value.replaceAll("_", " ") : value;
 }
 
 function recordName(row: HostRegistryPreviewRow): string {
@@ -33,24 +33,24 @@ export default async function HostModelComparePage({ searchParams }: PageProps) 
   const a = registry?.find((row) => row.host_id === aId);
   const b = registry?.find((row) => row.host_id === bId);
   const selected = a && b && a.host_id !== b.host_id;
-  const fields: Array<{ label: string; value: (row: HostRegistryPreviewRow) => string | number | null }> = [
+  const fields: Array<{ label: string; value: (row: HostRegistryPreviewRow) => string | number | null; humanize?: boolean }> = [
     { label: "Strain", value: (row) => row.strain },
     { label: "Model", value: (row) => row.model_name },
     { label: "Version / snapshot", value: (row) => row.version_ref },
-    { label: "Model scope", value: (row) => row.model_scope },
+    { label: "Model scope", humanize: true, value: (row) => row.model_scope },
     { label: "Model reactions", value: (row) => row.reactions },
     { label: "Model metabolites", value: (row) => row.metabolites },
     { label: "Model genes", value: (row) => row.genes },
-    { label: "License review", value: (row) => row.license_review_status },
+    { label: "License review", humanize: true, value: (row) => row.license_review_status },
   ];
 
   return (
     <main className="reactenz-container reactenz-page">
       <ParentBackLink href="/hosts" label="Hosts" />
       <section className="reactenz-page-intro reactenz-page-compact-hero">
-        <p className="reactenz-eyebrow">Host Context · staging preview</p>
-        <h1>Compare model records</h1>
-        <p className="reactenz-page-copy">Compare two selected host identities and collected model records. Reaction overlap, native coverage, Jaccard similarity and host suitability are not available here.</p>
+        <p className="reactenz-eyebrow">Host Context</p>
+        <h1>Compare model metadata</h1>
+        <p className="reactenz-page-copy">Compare the identities and versions of two host models. To inspect reaction matches and directions, <Link className="font-semibold text-primary underline" href="/tools/pathway-host-context">check a route in host models</Link>.</p>
       </section>
 
       <div className="mb-9 border-l-4 border-amber-500 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-950 dark:bg-amber-950/20 dark:text-amber-100" role="status">
@@ -68,7 +68,7 @@ export default async function HostModelComparePage({ searchParams }: PageProps) 
             <section aria-label="Side-by-side host model metadata" className="mb-10 overflow-x-auto">
               <table className="w-full min-w-[620px] border-t border-border text-left text-sm dark:border-dark_border">
                 <thead><tr className="border-b border-border dark:border-dark_border"><th className="w-[180px] py-4 pr-5 text-xs uppercase tracking-[0.1em] text-muted">Model field</th><th className="py-4 pr-5"><Link className="font-bold text-primary hover:underline" href={`/hosts/${a.host_id}`}>{recordName(a)}</Link></th><th className="py-4"><Link className="font-bold text-primary hover:underline" href={`/hosts/${b.host_id}`}>{recordName(b)}</Link></th></tr></thead>
-                <tbody>{fields.map(({ label, value }) => <tr className="border-b border-border align-top dark:border-dark_border" key={label}><th className="py-4 pr-5 font-semibold text-midnight_text dark:text-white">{label}</th><td className="py-4 pr-5 text-muted dark:text-white/70">{display(value(a))}</td><td className="py-4 text-muted dark:text-white/70">{display(value(b))}</td></tr>)}</tbody>
+                <tbody>{fields.map(({ label, value, humanize }) => <tr className="border-b border-border align-top dark:border-dark_border" key={label}><th className="py-4 pr-5 font-semibold text-midnight_text dark:text-white">{label}</th><td className="py-4 pr-5 text-muted dark:text-white/70">{display(value(a), humanize)}</td><td className="py-4 text-muted dark:text-white/70">{display(value(b), humanize)}</td></tr>)}</tbody>
               </table>
             </section>
           ) : <p className="mb-10 text-sm text-muted" role="status">{aId || bId ? "Select two different records from the list above." : "Select two hosts to inspect their model metadata side by side."}</p>}

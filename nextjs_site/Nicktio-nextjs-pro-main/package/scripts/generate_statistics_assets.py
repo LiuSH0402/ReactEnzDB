@@ -41,7 +41,7 @@ def count_rows(rows: list[sqlite3.Row], key: str = "count") -> list[dict]:
 
 
 def pct(value: int, total: int) -> float:
-    return round((value / total * 100), 2) if total else 0.0
+    return round((value / total * 100), 4) if total else 0.0
 
 
 def load_release_json(filename: str) -> dict:
@@ -406,7 +406,10 @@ def draw_v_lollipop(x: float, y: float, w: float, h: float, rows: list[dict], to
         cy = plot_y + plot_h - scale_linear(pc, 100, plot_h)
         out.append(f'<line x1="{cx:.1f}" y1="{plot_y + plot_h:.1f}" x2="{cx:.1f}" y2="{cy:.1f}" stroke="{color}" stroke-opacity="0.5" stroke-width="10" stroke-linecap="round"/>')
         out.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="6" fill="{color}"/>')
-        out.append(svg_text(cx, cy - 10, f"{pc:.1f}%", size=9, weight="700", color=color, anchor="middle"))
+        label = f"{pc:.1f}%"
+        if value < total and label == "100.0%":
+            label = f"{pc:.3f}%" if round(pc, 3) < 100 else "<100%"
+        out.append(svg_text(cx, cy - 10, label, size=9, weight="700", color=color, anchor="middle"))
         label = str(row["label"])
         if len(label) > 12:
             label = label[:10] + "..."
@@ -467,7 +470,7 @@ def draw_figure(summary: dict) -> None:
         {"label": "Association records", "count": overall.get("reaction_enzyme_pairs", 0)},
         {"label": "Enzymes", "count": overall.get("enzymes", 0)},
         {"label": "Reactions", "count": overall.get("reactions", 0)},
-        {"label": "Kinetics", "count": overall.get("kinetics", 0)},
+        {"label": "Kinetic parameters", "count": overall.get("kinetics", 0)},
         {"label": "Source organisms", "count": overall.get("source_organisms", 0)},
         {"label": "Chassis annotations", "count": overall.get("chassis_labels", 0)},
     ]
@@ -511,6 +514,9 @@ def main() -> None:
             con.execute(f'CREATE TEMP VIEW "{name}" AS SELECT * FROM main."{name}" WHERE {condition}')
     con.execute("CREATE TEMP VIEW web_stats AS SELECT * FROM main.web_stats WHERE metric NOT LIKE 'kegg_pathway%'")
     summary = build_summary(con)
+    if scalar(con, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='web_kinetic_source_annotations'"):
+        summary["kinetics"]["source_annotation_types"] = count_rows(query(con, "SELECT parameter_type AS label, COUNT(*) AS count FROM web_kinetic_source_annotations GROUP BY parameter_type ORDER BY count DESC"))
+        summary["kinetics"]["counting_scope"] = "Parameter records group repeated source annotations by parent enzyme and reported fields. Source annotations are not independent experiments. Only explicit assignments are counted against reactions. Mutant qualifiers and numeric ranges are retained."
     # Public counts must describe the same source-filtered population.
     for key, table in [("kinetics", "web_kinetics"), ("field_level_evidences", "web_attribute_evidences")]:
         summary["overall"][key] = scalar(con, f'SELECT COUNT(*) FROM "{table}"')

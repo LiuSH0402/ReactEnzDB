@@ -1,3 +1,5 @@
+import { historicalRecordIds } from "@/lib/apiRecordValues";
+import { publicRecordValues } from "@/lib/publicRecordValues";
 import { acceptedHosts, getPathwayExport, isAcceptedHost, parseReactionQueries, pathwayExportCsv } from "@/lib/pathwayExport";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +18,10 @@ export async function GET(request: Request) {
     }
     const format = (url.searchParams.get("format") ?? "json").toLowerCase();
     const limitPerReaction = Number(url.searchParams.get("limit") ?? 10);
-    const result = getPathwayExport({ reactions, host, limitPerReaction });
+    let result = getPathwayExport({ reactions, host, limitPerReaction });
+    if (!(await historicalRecordIds()) || url.searchParams.get("idScheme") === "public") {
+      result = publicRecordValues(result);
+    }
 
     if (format === "csv") {
       return new Response(pathwayExportCsv(result), {

@@ -1,3 +1,4 @@
+import { apiRecordValues } from "@/lib/apiRecordValues";
 import {
   getCandidateDiversityOverview,
   getReactionCandidateDiversity,
@@ -12,8 +13,8 @@ export async function GET(request: Request) {
   const reactionId = url.searchParams.get("reactionId")?.trim();
   if (reactionId) {
     const row = getReactionCandidateDiversity(reactionId);
-    return row ? Response.json({ data: row }) : Response.json({ error: "Reaction diversity record not found." }, { status: 404 });
+    return row ? Response.json(await apiRecordValues({ data: row })) : Response.json({ error: "Reaction diversity record not found." }, { status: 404 });
   }
   const limit = Number(url.searchParams.get("limit") ?? 100);
-  return Response.json({ overview: getCandidateDiversityOverview(), rows: listCandidateDiversityReactions(limit) });
+  return Response.json(await apiRecordValues({ overview: getCandidateDiversityOverview(), rows: listCandidateDiversityReactions(limit) }));
 }

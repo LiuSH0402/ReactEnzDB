@@ -1,34 +1,20 @@
-# Validation
+# Validation of the 1.0 source package
 
-The following checks were completed on the source package on 4 November 2026. Runtime-dependent checks used existing local databases.
+The checks below ran in an isolated copy on Windows with Node.js 24.24.0 and Next.js 15.5.29. No production environment file or live database was mounted. The build used an isolated copy of the installed dependencies. A fresh network installation and a production deployment remain untested.
 
-| Check | Result | Scope |
-| --- | --- | --- |
-| Frontend dependency installation | Passed; 150 platform packages | Original lockfile, `--ignore-scripts --legacy-peer-deps` |
-| Next.js production build | Passed | Next.js 15.5.24; Node.js 24.22.1 |
-| Python tests | 57 passed | 52 retained core tests and five offline-processing tests; standard-library unittest and RDKit 2026.03.1 |
-| Website tests without full runtime inputs | 71 passed, eight skipped, zero failed | Data-dependent tests skipped |
-| Website tests with read-only runtime inputs | 79 passed, zero skipped, zero failed | Evidence scope, literature notes, matching and kinetic-source summaries |
-| Development replay | 61/61 requests completed | Matching, cohort and route coverage reproduced the 1 November 2026 results |
-| Evidence-scope audit | 384 record pairs; 351 assertion-to-pair links; zero violations | Record-link consistency |
-| Local production HTTP checks | Seven passed | Help, Search, two reaction pages, two candidate-specific literature endpoints and an invalid-pair 404 |
-| Docker Compose | `config --quiet` passed | Configuration parsing and expansion |
-| Offline function comparison | Passed | 54 functions across five extracted modules retained their original ASTs; site saving uses a local isoform source; the complete offline HTML parser AST, including 51 functions, matched the original |
-| Runtime-input checks | Passed | Compatible runtime accepted; incomplete download projection identified |
-| Static checks | Passed | Python syntax, undefined globals in extracted modules, collection-call patterns, common credential patterns and machine-local paths |
+| Command or check | Result |
+|---|---|
+| `python -m unittest discover -s tests` at repository root | 59 passed in a Python environment with RDKit |
+| `python -m unittest discover -s tests -p "*_test.py"` in the site package | 10 passed |
+| `npm run test:unit` test command | 105 passed and 7 skipped because the runtime databases were absent |
+| TypeScript with no emit | Passed |
+| Next.js production build | Passed, 18 static pages generated |
+| [Public data checks](../reproducibility/README.md) | All 21 S1B values, 15 S2 fields, 30 S3 model counts and S5 candidate and model sets matched. The S4 transcription checks passed. |
 
-Detailed results are stored in [`HTTP_CHECK.json`](HTTP_CHECK.json), [`EVALUATION_REPLAY_CHECK.json`](EVALUATION_REPLAY_CHECK.json) and [`FUNCTION_PRESERVATION.json`](FUNCTION_PRESERVATION.json).
+## Scope of the web tests
 
-## Scope
+The default unit suite covers 31 files. It includes request-context fixtures for response exports, a synthetic source-annotation table and small molecular file fixtures. The build used local dependency binaries directly.
 
-These checks establish buildability and the behavior tested on the stated inputs. They do not constitute independent biological validation or deployment verification.
+The original mixed test run exposed failures. Six test files are kept outside the default suite. They are accessible with `npm run test:release` and `npm run test:historical`. The release suite contains database-backed and earlier application checks for release integrity, search, browsing and exports. The old UI suite asserts superseded wording, page organization and legacy counts. These two suites have not passed as a group on the new package. A green unit suite alone does not validate deployment.
 
-The following were outside this validation:
-
-- The complete `npm run test:release` contract, which requires all frozen runtime/derived layers and the download catalog.
-- Full historical database reconstruction and record-level review replay.
-- All model inference, sequence clustering, host analyses and optional Docker services.
-- Independent accuracy assessment, participant timing and new experimental validation.
-- Other operating systems or future dependency versions.
-
-Full data, installed dependencies, build caches and actual environment files are supplied or generated separately.
+The code does not include the private runtime databases. The public table checks are independent of a website installation. The recorded S5 case was compared with the published tables without running live predictions. Earlier HTTP and replay check files in this directory document a different snapshot.

@@ -1,3 +1,5 @@
+import { apiRecordValues, historicalRecordIds } from "@/lib/apiRecordValues";
+import { analysisProvenance } from "@/lib/analysisProvenance";
 import { NextRequest, NextResponse } from "next/server";
 import {
   candidateModes,
@@ -24,16 +26,19 @@ export async function GET(request: NextRequest) {
   if (!summary) {
     return NextResponse.json({ error: "No sequence-bearing candidates were found for this reaction." }, { status: 404 });
   }
+  const analysis_scope = analysisProvenance("advanced_selection");
   const rows = getCandidateSet(reactionId, mode, limit);
   if (request.nextUrl.searchParams.get("format") === "tsv") {
     const filename = `${summary.reactenz_reaction_id}_${mode}_enzyme_candidates.tsv`;
-    return new NextResponse(candidateSetTsv(rows, mode), {
+    return new NextResponse(candidateSetTsv(await apiRecordValues(rows), mode, !(await historicalRecordIds()) || request.nextUrl.searchParams.get("idScheme") === "public"), {
       headers: {
         "content-type": "text/tab-separated-values; charset=utf-8",
         "content-disposition": `attachment; filename="${filename}"`,
         "cache-control": "no-store",
+        "X-Analysis-Snapshot": analysis_scope.public_scope_revision ?? "unavailable",
+        "X-Analysis-Generated-At": analysis_scope.recorded_summary_generated_at ?? "unavailable",
       },
     });
   }
-  return NextResponse.json({ summary, mode, count: rows.length, rows });
+  return NextResponse.json(await apiRecordValues({ analysis_scope, summary, mode, count: rows.length, rows }));
 }

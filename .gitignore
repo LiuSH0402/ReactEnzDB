@@ -55,3 +55,9 @@ evidence_work/
 expression_work/
 reaction_standardization_work/
 logs/
+
+!web_release/RETROSYNTHESIS_TOOL_REGISTRY.json
+/reproduction-output/
+/reproducibility/downloads/
+!**/tests/fixtures/*.sdf
+!**/tests/fixtures/*.mol

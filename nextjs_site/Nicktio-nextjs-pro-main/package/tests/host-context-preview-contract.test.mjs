@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { hostFields, pathwayStepFields, previewContractVersion, previewManifest, previewResponse, previewTsv, reactionHostFields, resourceFields } from "../src/lib/hostContextPreviewContract.ts";
+import { load } from "./load-library.mjs";
+const { hostFields, pathwayStepFields, previewContractVersion, previewManifest, previewResponse, previewTsv, reactionHostFields, resourceFields } = load("../src/lib/hostContextPreviewContract.ts");
 
 test("every local TSV column has a dictionary definition and versioned schema", () => {
   assert.equal(previewManifest.contract_version, previewContractVersion);
@@ -18,7 +19,7 @@ test("every local TSV column has a dictionary definition and versioned schema", 
 test("download digest covers exact UTF-8 bytes and TSV cells cannot execute spreadsheet formulas", async () => {
   const content = previewTsv(["host_id", "scientific_name"], [{ host_id: "h1", scientific_name: "=HYPERLINK(1)\tfoo\nbar" }]);
   assert.match(content, /^host_id\tscientific_name\nh1\t'=HYPERLINK\(1\) foo bar\n$/);
-  const response = previewResponse(content, "tsv", "example.tsv");
+  const response = await previewResponse(content, "tsv", "example.tsv");
   assert.equal(response.headers.get("X-Content-SHA256"), createHash("sha256").update(await response.text(), "utf8").digest("hex"));
   assert.equal(response.headers.get("X-Contract-Version"), previewContractVersion);
   assert.match(response.headers.get("Content-Disposition"), /example\.tsv/);

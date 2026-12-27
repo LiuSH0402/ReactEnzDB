@@ -63,7 +63,7 @@ class RetroBioCatHandler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Provide one valid target SMILES under 2,000 characters."})
             return
         try:
-            steps = max(1, min(int(request.get("steps", 2)), 3))
+            steps = max(1, min(int(request.get("steps", 2)), 5))
             top_k = max(1, min(int(request.get("topK", 5)), 10))
         except (TypeError, ValueError):
             self.send_json(400, {"error": "steps and topK must be integers."})

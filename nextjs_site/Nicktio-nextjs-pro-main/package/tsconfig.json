@@ -31,11 +31,8 @@
   "include": [
     "**/*.ts",
     "**/*.tsx",
-    ".next-kegg-build/types/**/*.ts",
-    ".next-kegg-preview/types/**/*.ts",
     ".next/types/**/*.ts",
-    "next-env.d.ts",
-    ".next-local-data-20261012/types/**/*.ts"
+    "next-env.d.ts"
   ],
   "exclude": [
     "node_modules"

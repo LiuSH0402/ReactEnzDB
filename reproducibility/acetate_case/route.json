@@ -1,0 +1,43 @@
+{
+  "snapshot": "1.0-20261130-public-ids.3",
+  "request": {
+    "target": "CC(=O)O",
+    "steps": 2,
+    "topK": 5
+  },
+  "n_returned": 5,
+  "rank": 4,
+  "steps": [
+    {
+      "reaction": "R07293",
+      "selected": "E118583",
+      "candidates": [
+        "E049340",
+        "E049342",
+        "E118583"
+      ],
+      "direction": "forward"
+    },
+    {
+      "reaction": "R12950",
+      "selected": "E032445",
+      "candidates": [
+        "E032445",
+        "E055288",
+        "E055289",
+        "E055290",
+        "E055291",
+        "E055292",
+        "E055293",
+        "E055294",
+        "E055295",
+        "E055296",
+        "E104589",
+        "E115874",
+        "E116290",
+        "E122615"
+      ],
+      "direction": "forward"
+    }
+  ]
+}

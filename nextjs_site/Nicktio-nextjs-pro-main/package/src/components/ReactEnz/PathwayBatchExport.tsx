@@ -149,8 +149,8 @@ export default function PathwayBatchExport() {
     host,
     limit: String(limit),
   });
-  const csvHref = `/api/reactenzdb/pathway-export?${params.toString()}&format=csv`;
-  const jsonHref = `/api/reactenzdb/pathway-export?${params.toString()}&format=json`;
+  const csvHref = `/api/reactenzdb/pathway-export?${params.toString()}&format=csv&idScheme=public`;
+  const jsonHref = `/api/reactenzdb/pathway-export?${params.toString()}&format=json&idScheme=public`;
 
   function runPreview() {
     setError(null);
@@ -224,7 +224,7 @@ export default function PathwayBatchExport() {
               onClick={runPreview}
               type="button"
             >
-              {isPending ? "Ranking..." : "Preview"}
+              {isPending ? "Ranking..." : "Show rankings"}
             </button>
             <a className="rounded-xl border border-primary px-5 py-3 text-sm font-black text-primary hover:bg-primary hover:text-white" href={csvHref}>
               CSV
@@ -369,7 +369,7 @@ export default function PathwayBatchExport() {
                     <div>
                       <div className="text-xs font-black uppercase tracking-[0.14em] text-muted">BiGG / subsystem</div>
                       <div className="mt-1 truncate font-semibold text-muted dark:text-white/60" title={step.host_context?.subsystems ?? ""}>
-                        {step.host_context?.bigg_reaction_ids?.split(",").slice(0, 3).join(", ") ?? "none"}
+                        {step.host_context?.bigg_reaction_ids?.split(",").slice(0, 3).map((record) => record.slice(record.indexOf(":") + 1)).join(", ") ?? "none"}
                       </div>
                     </div>
                   </div>
@@ -429,7 +429,7 @@ export default function PathwayBatchExport() {
                                   <div className="mt-1 text-2xl font-black text-primary">{candidate.gap_fill_score}</div>
                                 </td>
                                 <td className="px-4 py-3">
-                                  <div className="font-bold text-midnight_text dark:text-white">{candidate.reactenz_enzyme_id ?? candidate.biopart_id}</div>
+                                  <div className="font-bold text-midnight_text dark:text-white">{candidate.reactenz_enzyme_id ?? "Enzyme not mapped"}</div>
                                   <div className="mt-1 text-xs text-muted">{candidate.enzyme_name ?? "enzyme name not reported"}</div>
                                   {candidate.uniprot_accession ? <div className="mt-1 text-xs text-primary">UniProt {candidate.uniprot_accession}</div> : null}
                                 </td>
@@ -485,7 +485,7 @@ export default function PathwayBatchExport() {
                           <tr className="align-top" key={candidate.biopart_id}>
                             <td className="px-4 py-3 font-mono font-black text-primary">#{rank + 1}</td>
                             <td className="px-4 py-3">
-                              <div className="font-bold text-midnight_text dark:text-white">{candidate.reactenz_enzyme_id ?? candidate.biopart_id}</div>
+                              <div className="font-bold text-midnight_text dark:text-white">{candidate.reactenz_enzyme_id ?? "Enzyme not mapped"}</div>
                               <div className="mt-1 text-xs text-muted">{candidate.enzyme_name ?? "enzyme name not reported"}</div>
                               {candidate.uniprot_accession ? <div className="mt-1 text-xs text-primary">UniProt {candidate.uniprot_accession}</div> : null}
                             </td>

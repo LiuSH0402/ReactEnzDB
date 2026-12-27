@@ -60,6 +60,6 @@ test("validation endpoint is read-only and does not query host mapping or save j
   assert.doesNotMatch(route, /reaction_host_mapping|INSERT INTO|UPDATE |analysis_id|host_pathway_coverage/);
   assert.match(page, /Input validation only/);
   assert.match(matchPanel, /mapping\.classification\.level === "exact_query_structures"/);
-  assert.match(matchPanel, /\/tools\/pathway-host-context\?reactionId=/);
+  assert.match(matchPanel, /<ToolHostContext context=\{match\.host_context\} reactionId=\{match\.target\.reactenz_reaction_id\}/);
   assert.match(matchPanel, /mapping\.matches\?\.length/);
 });

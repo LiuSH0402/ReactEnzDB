@@ -1,9 +1,9 @@
 export const TOOL_PAGE_SLUGS = {
   gsetretro: "gsetretro",
   readretro: "readretro",
-  bionavi_np: "bionavi-np",
+  biog2g: "biog2g",
   retrobiocat: "retrobiocat",
-  subnetx: "subnetx",
+  metquest: "metquest",
 } as const;
 
 export type ToolPageId = keyof typeof TOOL_PAGE_SLUGS;
@@ -25,8 +25,9 @@ export function toolIdFromSlug(slug: string): ToolPageId | null {
 }
 
 export function toolCapabilityLabel(capability: string): string {
+  if (capability === "indexed_single_step_predictor") return "Single-step precursor lookup";
   if (capability === "live_single_step_predictor") return "Single-step predictor";
   if (capability === "live_rule_based_planner") return "Rule-based pathway planner";
-  if (capability === "bounded_candidate_subnetwork_extractor") return "Candidate subnetwork extractor";
+  if (capability === "indexed_pathway_search") return "Metabolic pathway search";
   return capability.replaceAll("_", " ");
 }

@@ -1,5 +1,5 @@
 import { apiError, apiJson, boolParam, listPaging, requestUrl, textParam } from "@/lib/reactenzdb-api";
-import { searchReactionsPage } from "@/lib/reactenzdb";
+import { browseDefaultSort, searchReactionsPage } from "@/lib/reactenzdb";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -13,9 +13,11 @@ export async function GET(request: Request) {
       dataset: textParam(url.searchParams, "dataset"),
       direction: textParam(url.searchParams, "direction") ?? "all",
       complete: boolParam(url.searchParams, "complete"),
+      organismId: textParam(url.searchParams, "organismId"),
+      chassisId: textParam(url.searchParams, "chassisId"),
       organism: textParam(url.searchParams, "organism"),
       chassis: textParam(url.searchParams, "chassis"),
-      sort: textParam(url.searchParams, "sort") ?? "completeness",
+      sort: textParam(url.searchParams, "sort") ?? browseDefaultSort.reactions,
       dir: textParam(url.searchParams, "dir") ?? "desc",
       ec: textParam(url.searchParams, "ec"),
       rhea: textParam(url.searchParams, "rhea"),
@@ -32,6 +34,13 @@ export async function GET(request: Request) {
       exactRhea: boolParam(url.searchParams, "exactRhea"),
       atomMapped: boolParam(url.searchParams, "atomMapped"),
       conflictFree: boolParam(url.searchParams, "conflictFree"),
+      maxEnzymes: textParam(url.searchParams, "maxEnzymes"),
+      minParticipants: textParam(url.searchParams, "minParticipants"),
+      maxParticipants: textParam(url.searchParams, "maxParticipants"),
+      minPairs: textParam(url.searchParams, "minPairs"),
+      maxPairs: textParam(url.searchParams, "maxPairs"),
+      maxKinetics: textParam(url.searchParams, "maxKinetics"),
+      maxEvidenceScore: textParam(url.searchParams, "maxEvidenceScore"),
       page,
       limit: pageSize,
     });

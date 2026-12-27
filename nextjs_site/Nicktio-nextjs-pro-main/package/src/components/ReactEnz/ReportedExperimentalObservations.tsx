@@ -1,7 +1,8 @@
+import { publicRecordValues } from "@/lib/publicRecordValues";
 import { getReportedExperimentalObservations } from "@/lib/reactenzdb";
 
 export default function ReportedExperimentalObservations({ biopartId }: { biopartId: string }) {
-  const { expression, stability } = getReportedExperimentalObservations(biopartId);
+  const { expression, stability } = publicRecordValues(getReportedExperimentalObservations(biopartId));
   if (!expression.length && !stability.length) return null;
   return <section id="reported-experiments" className="rounded-2xl border border-border bg-white p-6 dark:bg-darkmode">
     <h2 className="text-xl font-bold">Reported expression and stability</h2>

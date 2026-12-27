@@ -22,6 +22,22 @@ function cleanValue(db: ExternalDb, value: string) {
 }
 
 export function externalDbUrl(db: ExternalDb, value: string, url?: string | null) {
+  // Compound fields can retain a source namespace. Honor it before selecting a database.
+  if (["chebi", "pubchem", "mnx_compound"].includes(db)) {
+    const raw = value.trim();
+    const tagged = raw.match(/^(CHEBI|PUBCHEM|CID)\s*:\s*(\d+)$/i);
+    if (tagged) {
+      db = tagged[1].toUpperCase() === "CHEBI" ? "chebi" : "pubchem";
+      value = tagged[2];
+      url = null;
+    } else if (/^MNXM\d+$/i.test(raw)) {
+      db = "mnx_compound"; value = raw.toUpperCase(); url = null;
+    } else if ((db === "chebi" || db === "pubchem") && !/^\d+$/.test(raw)) {
+      return null;
+    } else if (db === "mnx_compound" && !/^MNXM\d+$/i.test(raw)) {
+      return null;
+    }
+  }
   // KEGG links always go directly to the original website, never a local proxy.
   if (db === "kegg_reaction") {
     const id = value.trim().replace(/^KEGG[:\s]*/i, "").toUpperCase();

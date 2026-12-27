@@ -1,10 +1,9 @@
-import { releasePath } from "@/lib/paths";
 import fs from "node:fs";
 import path from "node:path";
 import { querySqlite } from "@/lib/sqlite";
 
-const DB_PATH = releasePath("host_pathway_coverage_analysis.sqlite");
-const SUMMARY_PATH = releasePath("host_pathway_coverage_analysis.summary.json");
+const DB_PATH = path.resolve(process.cwd(), "../../../web_release/host_pathway_coverage_analysis.sqlite");
+const SUMMARY_PATH = path.resolve(process.cwd(), "../../../web_release/host_pathway_coverage_analysis.summary.json");
 
 export type HostCoverageRow = {
   host_id: string;

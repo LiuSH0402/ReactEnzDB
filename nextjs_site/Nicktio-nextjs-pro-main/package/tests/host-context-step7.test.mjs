@@ -30,7 +30,7 @@ test("the 12-host HTML layer is withdrawn from the current site", () => {
 });
 
 test("enzyme detail links through reactions without a compatibility score", () => {
-  assert.match(enzyme, /Open host context on a reaction/);
+  assert.match(enzyme, /Host context is assessed for a specific reaction and model release/);
   assert.match(enzyme, /No enzyme–host compatibility score is calculated here/);
   assert.match(enzyme, /#host-context/);
   assert.doesNotMatch(enzyme, /getEnzymeHostScore|hostSuitabilityScore/);

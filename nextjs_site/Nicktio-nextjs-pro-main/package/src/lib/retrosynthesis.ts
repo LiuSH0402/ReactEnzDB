@@ -1,16 +1,15 @@
-import { releasePath } from "@/lib/paths";
 import fs from "node:fs";
 import path from "node:path";
 import type { ReactionDetail } from "@/lib/reactenzdb";
 import { querySqlite } from "@/lib/sqlite";
 
-const RETROSYNTHESIS_DB_PATH = releasePath("retrosynthesis_resources.sqlite");
-const RULE_TEMPLATE_BENCHMARK_DB_PATH = releasePath("rule_template_benchmark.sqlite");
-const MAPPING_REPORT_PATH = releasePath("retrosynthesis_reactenzdb_mapping_assessment.json");
-const MODEL_READY_SUMMARY_PATH = releasePath("model_ready_dataset.summary.json");
-const RULE_TEMPLATE_BENCHMARK_SUMMARY_PATH = releasePath("rule_template_benchmark.summary.json");
-const HOST_CONTEXT_SUMMARY_PATH = releasePath("host_context_chassis.summary.json");
-const DATA_LAYER_REGISTRY_PATH = releasePath("DATA_LAYER_REGISTRY.json");
+const RETROSYNTHESIS_DB_PATH = path.resolve(process.cwd(), "../../../web_release/retrosynthesis_resources.sqlite");
+const RULE_TEMPLATE_BENCHMARK_DB_PATH = path.resolve(process.cwd(), "../../../web_release/rule_template_benchmark.sqlite");
+const MAPPING_REPORT_PATH = path.resolve(process.cwd(), "../../../web_release/retrosynthesis_reactenzdb_mapping_assessment.json");
+const MODEL_READY_SUMMARY_PATH = path.resolve(process.cwd(), "../../../web_release/model_ready_dataset.summary.json");
+const RULE_TEMPLATE_BENCHMARK_SUMMARY_PATH = path.resolve(process.cwd(), "../../../web_release/rule_template_benchmark.summary.json");
+const HOST_CONTEXT_SUMMARY_PATH = path.resolve(process.cwd(), "../../../web_release/host_context_chassis.summary.json");
+const DATA_LAYER_REGISTRY_PATH = path.resolve(process.cwd(), "../../../web_release/DATA_LAYER_REGISTRY.json");
 
 function sqlString(value: string): string {
   return `'${value.replaceAll("'", "''")}'`;

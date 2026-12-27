@@ -1,0 +1,31 @@
+organism	model	version	reactions	genes	mapped	url
+Escherichia coli K-12 MG1655	iML1515	BiGG snapshot fetched 12 Sep 2026	2,712	1,516	375	https://bigg.ucsd.edu/static/models/iML1515.json
+Escherichia coli BL21(DE3)	iEC1356_Bl21DE3	BiGG snapshot fetched 12 Sep 2026	2,740	1,356	0	https://bigg.ucsd.edu/static/models/iEC1356_Bl21DE3.json
+Escherichia coli W	iECW_1372	BiGG snapshot fetched 12 Sep 2026	2,782	1,372	321	https://bigg.ucsd.edu/static/models/iECW_1372.json
+Escherichia coli Nissle 1917	iHM1533	PMC9801561 MOESM4 (publication supplement)	3,143	1,533	370	https://pmc.ncbi.nlm.nih.gov/articles/PMC9801561/
+Saccharomyces cerevisiae S288C	yeast-GEM	tag v9.1.1	4,105	1,143	357	https://github.com/SysBioChalmers/yeast-GEM/releases/tag/v9.1.1
+Bacillus subtilis subsp. subtilis 168	iYO844	BiGG snapshot fetched 12 Sep 2026	1,250	844	279	https://bigg.ucsd.edu/static/models/iYO844.json
+Corynebacterium glutamicum ATCC 13032	iCGB21FR	BioModels MODEL2102050001	1,539	805	236	https://www.ebi.ac.uk/biomodels/MODEL2102050001
+Pseudomonas putida KT2440	iJN1463	BiGG snapshot fetched 12 Sep 2026	2,927	1,462	300	https://bigg.ucsd.edu/static/models/iJN1463.json
+Komagataella phaffii X-33	iMT1026v3	iMT1026v3, Opol-GSMM commit 30136abd4a7f	2,237	1,026	0	https://github.com/iAMB-RWTH-Aachen/Opol-GSMM/blob/30136abd4a7f9a07c01544c900cf219dad0766ff/data/ReferenceModels/iMT1026v3.xml
+Streptomyces coelicolor A3(2)	Sco-GEM	tag 4.0.0	2,322	1,506	392	https://github.com/SysBioChalmers/Streptomyces_coelicolor-GEM/releases/tag/4.0.0
+Yarrowia lipolytica W29	iYali	tag 4.1.2	1,924	848	218	https://github.com/SysBioChalmers/Yarrowia_lipolytica_W29-GEM/releases/tag/4.1.2
+Cupriavidus necator / Ralstonia eutropha H16	iCN1361	CnecatorGSM commit a4b8bea46121	1,292	1,362	12	https://github.com/SBRCNottingham/CnecatorGSM/blob/a4b8bea461216f9b74b3aec182b50b9df3113fb7/Model/iCN1361.xml
+Vibrio natriegens ATCC 14048	iLC858	author repository commit 91ba1366c720 (v1.1 file)	1,194	881	282	https://github.com/LucasCoppens/Modelling_Vibrio_natriegens/blob/91ba1366c720482321682a225d60f511b9357339/GSMM/iLC858_v1.1.sbml
+Zymomonas mobilis ZM4 / ATCC 31821	iZM4_478	PLOS supporting model S2, fetched 13 Sep 2026	857	479	174	https://journals.plos.org/ploscompbiol/article/file?id=10.1371/journal.pcbi.1008137.s002&type=supplementary
+Clostridium ljungdahlii DSM 13528 / ATCC 55383	iHN637	BioModels MODEL2406270003 OMEX, fetched 13 Sep 2026	785	637	0	https://www.ebi.ac.uk/biomodels/MODEL2406270003
+Clostridium acetobutylicum ATCC 824	iCac802	official article SBML supplement, fetched 13 Sep 2026	1,462	804	0	https://pmc.ncbi.nlm.nih.gov/articles/PMC4207355/
+Synechocystis sp. PCC 6803	iRH783	syn6803 commit 7e3a4b28d9b2	920	783	280	https://github.com/krotlkpt/syn6803/blob/7e3a4b28d9b29c7e45374ca31e8386c2e75692d0/Synechocystis_6803.xml
+Rhodococcus opacus PD630	iGR1773	RhodococcusGSM commit cfa921a2a31a	3,025	1,773	5	https://github.com/LBLQMM/RhodococcusGSM/blob/cfa921a2a31afb3ee73c96ed3a21c9a574e64746/r_opacus_annotated_curated.xml
+Methylococcus capsulatus Bath	iMcBath	ChristianLieven/memote-m-capsulatus commit f3ab4c6bf5d7	913	730	228	https://github.com/ChristianLieven/memote-m-capsulatus/blob/f3ab4c6bf5d78d8c2f0daeaf40e843fe458c8160/ModelFiles/xml/iMcBath.xml
+Aspergillus niger ATCC 1015	iJB1325-ATCC1015	PMC6158834 MOESM2 strain-specific SBML	2,320	1,325	14	https://pmc.ncbi.nlm.nih.gov/articles/PMC6158834/
+Kluyveromyces marxianus DMKU3-1042	Kluyveromyces_marxianus-GEM	tag v1.0.0	1,913	996	14	https://github.com/SysBioChalmers/Kluyveromyces_marxianus-GEM/releases/tag/v1.0.0
+Ogataea polymorpha NCYC 495 leu1.1	iUL909	Opol-GSMM commit 30136abd4a7f	2,263	911	326	https://github.com/iAMB-RWTH-Aachen/Opol-GSMM/blob/30136abd4a7f9a07c01544c900cf219dad0766ff/model/iUL909.xml
+Scheffersomyces stipitis CBS 6054 (ATCC 58785 / NRRL Y-11545)	iTL885	BioModels MODEL1507180026, Liu et al. 2012 Additional file 2	1,240	886	298	https://www.ebi.ac.uk/biomodels/MODEL1507180026
+Lactococcus lactis subsp. cremoris MG1363	iNF517	BiGG snapshot fetched 12 Sep 2026	754	516	176	https://bigg.ucsd.edu/static/models/iNF517.json
+Bacillus licheniformis WX-02	iWX1009	BioModels MODEL2408030002	1,999	1,009	0	https://www.ebi.ac.uk/biomodels/MODEL2408030002
+Bacillus megaterium DSM 319	iJA1121	PMC6904757 MOESM2	1,709	1,121	252	https://pmc.ncbi.nlm.nih.gov/articles/PMC6904757/
+Lactiplantibacillus plantarum (Lactobacillus plantarum) WCFS1	iBT721	BioModels MODEL1507180045	778	724	9	https://www.ebi.ac.uk/biomodels/MODEL1507180045
+Streptomyces albidoflavus (Streptomyces albus) J1074	Salb-GEM	release v1.0.1	2,231	1,384	308	https://github.com/SysBioChalmers/Salb-GEM/releases/tag/v1.0.1
+Clostridium thermocellum (Acetivibrio thermocellus) DSM 1313	iCTH669	commit 7689a4dcbb3f (GLGC variant)	913	670	248	https://github.com/maranasgroup/iCTH669/blob/7689a4dcbb3f14d7998e86ca7b3eb5577e07fb79/iCTH669_w_GLGC.sbml
+Chlamydomonas reinhardtii CC-503 / genome-reference lineage	iRC1080	BioModels MODEL1106200000 OMEX, fetched 13 Sep 2026	2,191	1,087	0	https://www.ebi.ac.uk/biomodels/MODEL1106200000

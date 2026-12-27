@@ -12,6 +12,11 @@ const pagedParameters = [
   { name: "minEvidenceScore", in: "query", schema: { type: "integer", minimum: 0, maximum: 100 }, description: "Minimum annotation-richness value. The legacy parameter name is retained for compatibility; this is not a correctness or activity probability." },
 ];
 
+const associationParameters = [
+  { name: "organismId", in: "query", schema: { type: "string" }, description: "Restrict to the exact ReactEnzDB source organism record." },
+  { name: "chassisId", in: "query", schema: { type: "string" }, description: "Restrict to the exact ReactEnzDB chassis annotation record." },
+];
+
 const detailParameters = [
   {
     name: "include",
@@ -24,9 +29,14 @@ const detailParameters = [
     name: "limit",
     in: "query",
     schema: { type: "integer", default: 120, minimum: 1, maximum: 1000 },
-    description: "Maximum rows returned per included related section.",
+    description: "Row limit for bounded detail sections. On enzyme structure mappings and reaction source organisms, omitting limit returns the full set. Supplying limit bounds those arrays and preserves the full counts.",
   },
 ];
+
+const kineticOffsetParameter = {
+  name: "offset", in: "query", schema: { type: "integer", default: 0, minimum: 0 },
+  description: "Rows to skip in paged kinetic sections. For kinetic_sources, see data.kinetic_source_paging.",
+};
 
 const evidenceParameters = [
   { name: "evidenceClass", in: "query", schema: { type: "string" }, description: "Exact evidence-class identifier, such as exact_substrate_product_experimental_evidence." },
@@ -99,6 +109,7 @@ const openapi = {
         summary: "Search reactions",
         parameters: [
           ...pagedParameters,
+          ...associationParameters,
           { name: "dataset", in: "query", schema: { type: "string", enum: ["gold", "silver"] } },
           { name: "direction", in: "query", schema: { type: "string" } },
           { name: "complete", in: "query", schema: { type: "boolean" } },
@@ -111,13 +122,20 @@ const openapi = {
           { name: "mnx", in: "query", schema: { type: "string" } },
           { name: "minEnzymes", in: "query", schema: { type: "integer" } },
           { name: "minKinetics", in: "query", schema: { type: "integer" } },
-          { name: "massBalance", in: "query", schema: { type: "string", enum: ["balanced", "hydrogen_only_imbalance", "unbalanced", "unknown_missing_structure"] }, description: "Full explicit reaction mass-balance status." },
-          { name: "chargeBalance", in: "query", schema: { type: "string", enum: ["balanced", "unbalanced", "unknown_missing_structure"] }, description: "Full explicit reaction charge-balance status." },
+          { name: "massBalance", in: "query", schema: { type: "string", enum: ["balanced", "difference", "not_assessable", "hydrogen_only_imbalance", "unbalanced", "unknown_missing_structure", "not_computable_variable_scope", "not_computable_unresolved_participant_scope", "not_computable_unresolved_equation_scope", "not_balanced"] }, description: "Full explicit mass-balance category or exact status. difference means a computed difference; not_assessable means missing structures or unresolved scope. not_balanced is the legacy union of both." },
+          { name: "chargeBalance", in: "query", schema: { type: "string", enum: ["balanced", "difference", "not_assessable", "unbalanced", "unknown_missing_structure", "not_computable_variable_scope", "not_computable_unresolved_participant_scope", "not_computable_unresolved_equation_scope", "not_balanced"] }, description: "Full explicit charge-balance category or exact status; difference and not_assessable remain separate." },
           { name: "stereoStatus", in: "query", schema: { type: "string", enum: ["complete_or_not_applicable", "incomplete_unspecified", "unknown_missing_structure"] } },
           { name: "structureStatus", in: "query", schema: { type: "string", enum: ["complete", "partial_generic_structure", "partial_missing_structure"] } },
           { name: "exactRhea", in: "query", schema: { type: "boolean" }, description: "Require or exclude an exact normalized Rhea identity." },
           { name: "atomMapped", in: "query", schema: { type: "boolean" }, description: "Require or exclude a validated source-matched or quality-gated predicted atom mapping." },
           { name: "conflictFree", in: "query", schema: { type: "boolean" }, description: "Require zero conflicts, or require at least one recorded conflict when false." },
+          { name: "maxEnzymes", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "minParticipants", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxParticipants", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "minPairs", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxPairs", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxKinetics", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxEvidenceScore", in: "query", schema: { type: "integer", minimum: 0, maximum: 100 } },
         ],
         responses: { "200": okResponse },
       },
@@ -125,9 +143,11 @@ const openapi = {
     "/reactions/{id}": {
       get: {
         summary: "Get one reaction with optional related sections",
+        description: "reaction.source_organism_count covers every distinct annotated source organism. Include source_organisms for the grouped association counts. Use include=kinetic_sources for source annotations linked to this reaction in data.kinetic_source_annotations. Use include=kinetics for grouped parameter records.",
         parameters: [
           { name: "id", in: "path", required: true, schema: { type: "string" } },
           ...detailParameters,
+          kineticOffsetParameter,
         ],
         responses: { "200": okResponse, "404": { description: "Reaction not found." } },
       },
@@ -158,12 +178,13 @@ const openapi = {
         summary: "Search enzymes",
         parameters: [
           ...pagedParameters,
+          ...associationParameters,
           { name: "organism", in: "query", schema: { type: "string" }, description: "Source-organism filter; the parameter name is retained for compatibility." },
           { name: "reactionId", in: "query", schema: { type: "string" } },
           { name: "chassis", in: "query", schema: { type: "string" }, description: "Chassis-annotation filter; not a curated-host filter. The parameter name is retained for compatibility." },
           { name: "gene", in: "query", schema: { type: "string" } },
           { name: "taxonomy", in: "query", schema: { type: "string" } },
-          { name: "sequence", in: "query", schema: { type: "string", enum: ["all", "true", "false"] } },
+          { name: "sequence", in: "query", schema: { type: "string", enum: ["all", "yes", "no", "true", "false"] } },
           { name: "hasPdb", in: "query", schema: { type: "string", enum: ["all", "yes", "no"] } },
           { name: "hasAlphaFold", in: "query", schema: { type: "string", enum: ["all", "yes", "no"] } },
           { name: "hasStructure", in: "query", schema: { type: "string", enum: ["all", "yes", "no"] } },
@@ -172,6 +193,22 @@ const openapi = {
           { name: "hasHighConfidenceStructure", in: "query", schema: { type: "string", enum: ["all", "yes", "no"] } },
           { name: "hasCatalyticSiteSupport", in: "query", schema: { type: "string", enum: ["all", "yes", "no"] } },
           { name: "minStructureConfidenceScore", in: "query", schema: { type: "integer", minimum: 0, maximum: 100 } },
+          { name: "proteinId", in: "query", schema: { type: "string" } },
+          { name: "uniprot", in: "query", schema: { type: "string" } },
+          { name: "minLength", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxLength", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "minReactions", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxReactions", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "minPdb", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxPdb", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "minAlphaFold", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxAlphaFold", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "minKinetics", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxKinetics", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "minChassis", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxChassis", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxEvidenceScore", in: "query", schema: { type: "integer", minimum: 0, maximum: 100 } },
+          { name: "maxStructureConfidenceScore", in: "query", schema: { type: "integer", minimum: 0, maximum: 100 } },
         ],
         responses: { "200": okResponse },
       },
@@ -179,9 +216,11 @@ const openapi = {
     "/enzymes/{id}": {
       get: {
         summary: "Get one enzyme with optional related sections",
+        description: "Include structures for chain mappings and structure_counts, which distinguishes PDB identifiers from mapping rows. Use include=kinetic_sources for source annotations linked to this enzyme in data.kinetic_source_annotations. Use include=kinetics for grouped parameter records.",
         parameters: [
           { name: "id", in: "path", required: true, schema: { type: "string" } },
           ...detailParameters,
+          kineticOffsetParameter,
         ],
         responses: { "200": okResponse, "404": { description: "Enzyme not found." } },
       },
@@ -230,7 +269,19 @@ const openapi = {
     "/organisms": {
       get: {
         summary: "Search source organisms",
-        parameters: pagedParameters,
+        parameters: [
+          ...pagedParameters,
+          { name: "maxEvidenceScore", in: "query", schema: { type: "integer", minimum: 0, maximum: 100 } },
+          { name: "minEnzymes", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxEnzymes", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "minReactions", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxReactions", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "minRelations", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxRelations", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "minChassis", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxChassis", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "hasStructure", in: "query", schema: { type: "string" } },
+        ],
         responses: { "200": okResponse },
       },
     },
@@ -248,7 +299,19 @@ const openapi = {
       get: {
         summary: "Search chassis annotations",
         description: "Search source-retained expression-host, strain, cell-line, and biological-context annotations. These records are not automatically curated metabolic hosts.",
-        parameters: pagedParameters,
+        parameters: [
+          ...pagedParameters,
+          { name: "maxEvidenceScore", in: "query", schema: { type: "integer", minimum: 0, maximum: 100 } },
+          { name: "minRecords", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxRecords", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "minReactions", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxReactions", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "minEnzymes", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxEnzymes", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "minOrganisms", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "maxOrganisms", in: "query", schema: { type: "integer", minimum: 0 } },
+          { name: "hasStructure", in: "query", schema: { type: "string" } },
+        ],
         responses: { "200": okResponse },
       },
     },
@@ -265,11 +328,11 @@ const openapi = {
     "/export": {
       get: { summary: "Download filtered list or record-detail exports", parameters: [
         { name: "type", in: "query", required: true, schema: { type: "string", enum: ["reactions", "enzymes", "organisms", "chassis", "reaction-detail", "enzyme-detail", "organism-detail", "chassis-detail"] } },
-        { name: "format", in: "query", schema: { type: "string", enum: ["xls", "tsv.gz"] } },
+        { name: "format", in: "query", schema: { type: "string", enum: ["xml", "tsv.gz", "xls"] } },
         { name: "id", in: "query", schema: { type: "string" } },
         { name: "ids", in: "query", schema: { type: "string" } },
         { name: "columns", in: "query", schema: { type: "string" } },
-      ], responses: { "200": { description: "XLS workbook or compressed TSV." }, "400": { description: "Unsupported export type or missing record." } } },
+      ], responses: { "200": { description: "Excel SpreadsheetML (.xml) or compressed TSV (.tsv.gz). Legacy format=xls returns .xml." }, "400": { description: "Unsupported export type or missing record." } } },
     },
     "/release-file": {
       get: {
@@ -350,6 +413,15 @@ const openapi = {
         ],
         responses: { "200": okResponse },
       },
+    },
+    "/enzymes/{id}/annotations": {
+      get: { summary: "Coding DNA, protein properties and construct-scoped stability/expression annotations", description: "Accepts a ReactEnzDB enzyme ID or internal biopart ID. Counts cover all records; limit and offset bound only the returned rows. Values retain source/construct scope and are not independent experiments. format=fasta downloads every verified coding sequence for the enzyme.", parameters: [
+        { name: "id", in: "path", required: true, schema: { type: "string" } },
+        { name: "kind", in: "query", schema: { type: "string", enum: ["all","coding_dna","molecular_weight","subunit_structure","subcellular_localization","temperature_stability","ph_stability","expression_vector","expression_tag","expression_solubility","protein_yield"], default: "all" } },
+        { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 1000, default: 25 } },
+        { name: "offset", in: "query", schema: { type: "integer", minimum: 0, default: 0 } },
+        { name: "format", in: "query", schema: { type: "string", enum: ["json", "fasta"], default: "json" } }
+      ], responses: { "200": okResponse, "400": { description: "Invalid category or paging values." }, "404": { description: "Enzyme or verified coding DNA not found." } } },
     },
     "/openapi": {
       get: {

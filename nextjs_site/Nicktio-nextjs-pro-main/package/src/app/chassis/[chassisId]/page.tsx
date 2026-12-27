@@ -1,3 +1,5 @@
+import { publicRecordValues } from "@/lib/publicRecordValues";
+import { publicProteinAccession } from "@/lib/publicProteinAccession";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -49,20 +51,16 @@ export default async function ChassisDetailPage({ params }: PageProps) {
   const chassis = getChassis(decodeURIComponent(chassisId));
   if (!chassis) notFound();
 
-  const records = getChassisRecords(chassis.label, 60);
-  const sourceOrganisms = getChassisSourceOrganisms(chassis.label, 80);
-  const experimentalExpression = getExpressionEvidenceForHost(chassis.label, 12);
+  const records = publicRecordValues(getChassisRecords(chassis.label, 60));
+  const sourceOrganisms = publicRecordValues(getChassisSourceOrganisms(chassis.label, 80));
+  const experimentalExpression = publicRecordValues(getExpressionEvidenceForHost(chassis.label, 12));
   const reactions = searchReactions({
-    chassis: chassis.label,
-    complete: false,
-    exactContext: true,
+    chassisId: chassis.reactenz_chassis_id,
     skipTotal: true,
     limit: 40,
   });
   const enzymes = searchEnzymes({
-    chassis: chassis.label,
-    sequenceOnly: false,
-    exactContext: true,
+    chassisId: chassis.reactenz_chassis_id,
     skipTotal: true,
     limit: 40,
   });
@@ -114,12 +112,24 @@ export default async function ChassisDetailPage({ params }: PageProps) {
             <p className="mb-4 text-sm leading-7 text-muted">
               Enzyme records associated with this source-retained annotation. Open an enzyme to inspect its source organism, sequence, structures, kinetics, and evidence context.
             </p>
+            <p className="mb-3 text-sm text-muted">
+              Showing {enzymes.length.toLocaleString()} of {chassis.enzyme_count.toLocaleString()} enzymes.{" "}
+              {enzymes.length < chassis.enzyme_count && (
+                <Link className="font-semibold text-primary hover:underline" href={`/enzymes?chassisId=${chassis.reactenz_chassis_id}`}>View all enzymes</Link>
+              )}
+            </p>
             <EnzymeTable enzymes={enzymes} tableId="chassis-enzymes-table" />
           </Section>
 
           <Section id="reactions" title="Associated Reactions">
             <p className="mb-4 text-sm leading-7 text-muted">
               Reaction records connected through enzymes carrying this annotation. The association does not imply compatibility with a curated metabolic host.
+            </p>
+            <p className="mb-3 text-sm text-muted">
+              Showing {reactions.length.toLocaleString()} of {chassis.reaction_count.toLocaleString()} reactions.{" "}
+              {reactions.length < chassis.reaction_count && (
+                <Link className="font-semibold text-primary hover:underline" href={`/reactions?chassisId=${chassis.reactenz_chassis_id}`}>View all reactions</Link>
+              )}
             </p>
             <ReactionTable reactions={reactions} tableId="chassis-reactions-table" />
           </Section>
@@ -156,10 +166,10 @@ export default async function ChassisDetailPage({ params }: PageProps) {
 
           <Section id="links" title="Related Views">
             <div className="flex flex-wrap gap-3">
-              <Link className="rounded-xl bg-primary px-4 py-3 font-semibold text-white" href={`/reactions?chassis=${encodeURIComponent(chassis.label)}&complete=false`}>
+              <Link className="rounded-xl bg-primary px-4 py-3 font-semibold text-white" href={`/reactions?chassisId=${chassis.reactenz_chassis_id}`}>
                 Browse all reactions
               </Link>
-              <Link className="rounded-xl border border-primary px-4 py-3 font-semibold text-primary" href={`/enzymes?chassis=${encodeURIComponent(chassis.label)}&sequence=false`}>
+              <Link className="rounded-xl border border-primary px-4 py-3 font-semibold text-primary" href={`/enzymes?chassisId=${chassis.reactenz_chassis_id}`}>
                 Browse all enzymes
               </Link>
             </div>
@@ -280,7 +290,7 @@ function AssociationRecordsTable({
                 {row.reactenz_organism_id ? <Link className="font-semibold text-primary hover:underline" href={`/organisms/${row.reactenz_organism_id}`}>{row.organism}</Link> : row.organism ?? <DataStatus status="not_curated" />}
               </td>
               <td className="px-4 py-3">{row.gene_name_primary ?? <DataStatus status="not_reported" />}</td>
-              <td className="px-4 py-3">{row.protein_id ?? <DataStatus status="not_mapped" />}</td>
+              <td className="px-4 py-3">{publicProteinAccession(row.protein_id) ?? <DataStatus status="not_mapped" />}</td>
               <td className="px-4 py-3">{row.has_sequence ? `${row.sequence_length ?? 0} aa` : <DataStatus status="sequence_not_available" />}</td>
             </tr>
           ))}

@@ -61,7 +61,7 @@ def main() -> None:
             ) pdb ON pdb.biopart_id = we.biopart_id
             LEFT JOIN (
               SELECT biopart_id, COUNT(*) AS alphafold_count
-              FROM web_alphafold_mappings
+              FROM (SELECT * FROM web_alphafold_mappings WHERE status = 'found' AND NULLIF(TRIM(model_entity_id), '') IS NOT NULL AND (NULLIF(TRIM(cif_url), '') IS NOT NULL OR NULLIF(TRIM(pdb_url), '') IS NOT NULL))
               GROUP BY biopart_id
             ) af ON af.biopart_id = we.biopart_id
             LEFT JOIN (
@@ -93,10 +93,10 @@ def main() -> None:
             );
 
             INSERT INTO web_organism_browse_summary
-            SELECT re.organism,
-                   COUNT(DISTINCT re.biopart_id),
+            SELECT members.organism,
+                   COUNT(DISTINCT members.biopart_id),
                    COUNT(DISTINCT re.reaction_id),
-                   COUNT(*),
+                   COUNT(re.reaction_id),
                    COUNT(DISTINCT cr.chassis_label),
                    COUNT(DISTINCT pdb.biopart_id),
                    COUNT(DISTINCT af.biopart_id),
@@ -108,14 +108,20 @@ def main() -> None:
                      CASE WHEN COUNT(DISTINCT CASE WHEN pdb.biopart_id IS NOT NULL OR af.biopart_id IS NOT NULL THEN re.biopart_id END) > 0 THEN 2 ELSE 0 END +
                      CASE WHEN COUNT(DISTINCT cr.chassis_label) > 0 THEN 1 ELSE 0 END
                    )
-            FROM web_reaction_enzymes re
+            FROM (
+              SELECT organism, biopart_id FROM web_reaction_enzymes
+              UNION
+              SELECT organism, biopart_id FROM web_enzymes
+            ) members
+            LEFT JOIN web_reaction_enzymes re
+              ON re.biopart_id = members.biopart_id AND re.organism = members.organism
             LEFT JOIN web_chassis_records cr
               ON cr.reaction_id = re.reaction_id AND cr.biopart_id = re.biopart_id
-            LEFT JOIN (SELECT DISTINCT biopart_id FROM web_pdb_mappings) pdb ON pdb.biopart_id = re.biopart_id
-            LEFT JOIN (SELECT DISTINCT biopart_id FROM web_alphafold_mappings) af ON af.biopart_id = re.biopart_id
-            LEFT JOIN web_evidence_scores es ON es.entity_type = 'organism' AND es.entity_id = re.organism
-            WHERE re.organism IS NOT NULL AND trim(re.organism) <> ''
-            GROUP BY re.organism;
+            LEFT JOIN (SELECT DISTINCT biopart_id FROM web_pdb_mappings) pdb ON pdb.biopart_id = members.biopart_id
+            LEFT JOIN (SELECT DISTINCT biopart_id FROM (SELECT * FROM web_alphafold_mappings WHERE status = 'found' AND NULLIF(TRIM(model_entity_id), '') IS NOT NULL AND (NULLIF(TRIM(cif_url), '') IS NOT NULL OR NULLIF(TRIM(pdb_url), '') IS NOT NULL))) af ON af.biopart_id = members.biopart_id
+            LEFT JOIN web_evidence_scores es ON es.entity_type = 'organism' AND es.entity_id = members.organism
+            WHERE members.organism IS NOT NULL AND trim(members.organism) <> ''
+            GROUP BY members.organism;
 
             CREATE INDEX idx_web_organism_browse_summary_completeness
               ON web_organism_browse_summary(browse_completeness DESC, organism);

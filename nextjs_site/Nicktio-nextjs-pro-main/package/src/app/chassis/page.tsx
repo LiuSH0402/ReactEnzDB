@@ -1,10 +1,14 @@
+import ActiveBrowseFilters from "@/components/ReactEnz/ActiveBrowseFilters";
+import { activeBrowseFilters } from "@/lib/activeBrowseFilters";
+import BrowseFilterError from "@/components/ReactEnz/BrowseFilterError";
+import { browseNumericFilterError } from "@/lib/browseNumericFilters";
 import Link from "next/link";
 import type { Metadata } from "next";
 import Badge from "@/components/ReactEnz/Badge";
 import DataListControls from "@/components/ReactEnz/DataListControls";
 import DataStatus from "@/components/ReactEnz/DataStatus";
 import RowSelectAll from "@/components/ReactEnz/RowSelectAll";
-import SortableHeader from "@/components/ReactEnz/SortableHeader";
+import SortableHeader, { detailFromList } from "@/components/ReactEnz/SortableHeader";
 import { getChassis, getChassisRecords, searchChassisPage } from "@/lib/reactenzdb";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +40,9 @@ function evidenceTone(score = 0): "green" | "blue" | "amber" | "slate" {
 
 export default async function ChassisPage({ searchParams }: PageProps) {
   const params = await searchParams;
+  const activeFilterCount = activeBrowseFilters("chassis", params).length;
+  const numericError = browseNumericFilterError(params);
+  if (numericError) return <BrowseFilterError message={numericError} resetHref="/chassis" />;
   const q = single(params.q) ?? "";
   const selectedLabel = single(params.label) ?? "";
   const sort = single(params.sort) ?? "completeness";
@@ -43,10 +50,22 @@ export default async function ChassisPage({ searchParams }: PageProps) {
   const page = intParam(single(params.page), 1);
   const pageSize = intParam(single(params.pageSize), 20);
   const minEvidenceScore = single(params.minEvidenceScore) ?? "";
-  const result = searchChassisPage({ q, sort, dir, page, pageSize, minEvidenceScore });
+  const queryFilters = {
+    maxEvidenceScore: single(params.maxEvidenceScore),
+    minRecords: single(params.minRecords),
+    maxRecords: single(params.maxRecords),
+    minReactions: single(params.minReactions),
+    maxReactions: single(params.maxReactions),
+    minEnzymes: single(params.minEnzymes),
+    maxEnzymes: single(params.maxEnzymes),
+    minOrganisms: single(params.minOrganisms),
+    maxOrganisms: single(params.maxOrganisms),
+    hasStructure: single(params.hasStructure),
+  };
+  const result = searchChassisPage({ q, sort, dir, page, pageSize, minEvidenceScore, ...queryFilters });
   const chassis = result.rows;
   const selected = selectedLabel ? getChassis(selectedLabel) : null;
-  const selectedRecords = selectedLabel ? getChassisRecords(selectedLabel, 120) : [];
+  const selectedRecords = selected ? getChassisRecords(selected.label, 120) : [];
   const selectedChassisName = selected?.label ?? selectedLabel;
   const sortConfig = { pathname: "/chassis", searchParams: params, currentSort: sort, currentDir: dir };
 
@@ -61,8 +80,9 @@ export default async function ChassisPage({ searchParams }: PageProps) {
       </div>
 
       <details className="mb-4 rounded-2xl border border-border bg-white p-4 dark:border-dark_border dark:bg-darkmode">
-        <summary className="cursor-pointer list-none text-sm font-semibold uppercase tracking-[0.14em] text-primary">▾ Filter chassis annotations</summary>
+        <summary className="cursor-pointer list-none text-sm font-semibold uppercase tracking-[0.14em] text-primary">▾ Filter chassis annotations{activeFilterCount ? ` · ${activeFilterCount} active` : ""}</summary>
         <form action="/chassis" className="mt-4 grid gap-3 md:grid-cols-[1fr_220px_auto]">
+          {Object.entries(queryFilters).filter(([, value]) => value).map(([key, value]) => <input type="hidden" key={key} name={key} value={value} />)}
           <input type="hidden" name="sort" value={sort} />
           <input type="hidden" name="dir" value={dir} />
           <input type="hidden" name="pageSize" value={result.pageSize} />
@@ -78,6 +98,7 @@ export default async function ChassisPage({ searchParams }: PageProps) {
           </div>
         </form>
       </details>
+      <ActiveBrowseFilters entity="chassis" params={params} />
 
       <DataListControls
         tableId="chassis-table"
@@ -118,14 +139,14 @@ export default async function ChassisPage({ searchParams }: PageProps) {
           ) : (
             <p className="mb-6 text-muted">No exact chassis annotation match in the web release.</p>
           )}
-          <div className="mb-6 flex flex-wrap gap-3 text-sm font-bold">
-            <Link className="rounded-full bg-primary px-4 py-2 text-white" href={`/reactions?chassis=${encodeURIComponent(selectedChassisName)}&complete=false`}>
+          {selected && <div className="mb-6 flex flex-wrap gap-3 text-sm font-bold">
+            <Link className="rounded-full bg-primary px-4 py-2 text-white" href={`/reactions?chassisId=${selected.reactenz_chassis_id}`}>
               View related reactions
             </Link>
-            <Link className="rounded-full border border-primary px-4 py-2 text-primary" href={`/enzymes?chassis=${encodeURIComponent(selectedChassisName)}&sequence=false`}>
+            <Link className="rounded-full border border-primary px-4 py-2 text-primary" href={`/enzymes?chassisId=${selected.reactenz_chassis_id}`}>
               View related enzymes
             </Link>
-          </div>
+          </div>}
 
           <div className="mb-8 overflow-hidden rounded-2xl border border-border dark:border-dark_border">
             <table className="w-full min-w-[980px] text-left text-sm">
@@ -199,18 +220,18 @@ export default async function ChassisPage({ searchParams }: PageProps) {
                   />
                 </td>
                 <td data-col="reactenz_id" className="px-5 py-4 font-bold text-primary">
-                  <Link href={`/chassis/${row.reactenz_chassis_id}`}>{row.reactenz_chassis_id}</Link>
+                  <Link href={detailFromList(`/chassis/${row.reactenz_chassis_id}`, sortConfig)}>{row.reactenz_chassis_id}</Link>
                 </td>
                 <td data-col="label" className="px-5 py-4 font-semibold text-midnight_text dark:text-white">
-                  <Link href={`/chassis/${row.reactenz_chassis_id}`}>{row.label}</Link>
+                  <Link href={detailFromList(`/chassis/${row.reactenz_chassis_id}`, sortConfig)}>{row.label}</Link>
                 </td>
                 <td data-col="enzymes" className="px-5 py-4">
-                  <Link className="font-semibold text-primary hover:underline" href={`/enzymes?chassis=${encodeURIComponent(row.label)}&sequence=false`}>
+                  <Link className="font-semibold text-primary hover:underline" href={`/enzymes?chassisId=${row.reactenz_chassis_id}`}>
                     {row.enzyme_count.toLocaleString()}
                   </Link>
                 </td>
                 <td data-col="reactions" className="px-5 py-4">
-                  <Link className="font-semibold text-primary hover:underline" href={`/reactions?chassis=${encodeURIComponent(row.label)}&complete=false`}>
+                  <Link className="font-semibold text-primary hover:underline" href={`/reactions?chassisId=${row.reactenz_chassis_id}`}>
                     {row.reaction_count.toLocaleString()}
                   </Link>
                 </td>
@@ -222,17 +243,17 @@ export default async function ChassisPage({ searchParams }: PageProps) {
                 </td>
                 <td data-col="records" className="px-5 py-4">{row.record_count.toLocaleString()}</td>
                 <td data-col="structure" className="px-5 py-4">
-                  <Link className="font-semibold text-primary hover:underline" href={`/enzymes?chassis=${encodeURIComponent(row.label)}&hasStructure=yes&sequence=false`}>
+                  <Link className="font-semibold text-primary hover:underline" href={`/enzymes?chassisId=${row.reactenz_chassis_id}&hasStructure=yes`}>
                     {(row.structured_enzyme_count ?? 0).toLocaleString()}
                   </Link>
                 </td>
                 <td data-col="pdb" className="px-5 py-4">
-                  <Link className="font-semibold text-primary hover:underline" href={`/enzymes?chassis=${encodeURIComponent(row.label)}&hasPdb=yes&sequence=false`}>
+                  <Link className="font-semibold text-primary hover:underline" href={`/enzymes?chassisId=${row.reactenz_chassis_id}&hasPdb=yes`}>
                     {(row.pdb_enzyme_count ?? 0).toLocaleString()}
                   </Link>
                 </td>
                 <td data-col="alphafold" className="px-5 py-4">
-                  <Link className="font-semibold text-primary hover:underline" href={`/enzymes?chassis=${encodeURIComponent(row.label)}&hasAlphaFold=yes&sequence=false`}>
+                  <Link className="font-semibold text-primary hover:underline" href={`/enzymes?chassisId=${row.reactenz_chassis_id}&hasAlphaFold=yes`}>
                     {(row.alphafold_enzyme_count ?? 0).toLocaleString()}
                   </Link>
                 </td>

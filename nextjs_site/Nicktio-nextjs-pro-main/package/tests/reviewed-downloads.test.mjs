@@ -3,8 +3,18 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { readReviewedCatalog, resolveReviewedFile } from "../src/lib/reviewedDownloadFiles.mjs";
+import { readReviewedCatalog, resolveReviewedFile, resolveReviewedDownloadRoot } from "../src/lib/reviewedDownloadFiles.mjs";
 import { projectExportValue } from "../src/lib/exportPresentation.mjs";
+
+test("current downloads resolve relative to the release directory, without dated fallbacks", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "reactenzdb-pointer-"));
+  const release = path.join(root, "web_release");
+  fs.mkdirSync(release);
+  fs.writeFileSync(path.join(release, "PUBLIC_DOWNLOAD_POINTER.json"), JSON.stringify({ root: "../reviewed_downloads" }));
+  assert.equal(resolveReviewedDownloadRoot(release), path.join(root, "reviewed_downloads"));
+  assert.equal(readReviewedCatalog(resolveReviewedDownloadRoot(release)), null, "a missing current snapshot must not silently expose an old release");
+  assert.equal(resolveReviewedDownloadRoot(release, path.join(root, "explicit")), path.join(root, "explicit"));
+});
 
 test("download keys resolve to the reviewed copy and cannot expose a raw sibling", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "reactenzdb-reviewed-"));

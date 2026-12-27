@@ -1,0 +1,26 @@
+.molecule { margin: 0; width: 224px; max-width: 100%; min-width: 0; }
+.image { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 16 / 9; background: white; border-radius: 10px; overflow: hidden; color: #64748b; font: 12px/1.5 sans-serif; text-align: center; padding: 4px; }
+.image img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.caption { font-size: 12px; line-height: 1.5; color: #64748b; text-align: center; overflow-wrap: anywhere; margin-top: 4px; }
+.reaction { margin: 12px 0; min-width: 0; }
+.scheme { display: flex; align-items: center; gap: 16px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
+.side { flex: 1; min-width: 0; }
+.label { font: 600 11px/1.5 sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #64748b; text-align: center; margin-bottom: 4px; }
+.gallery { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; min-width: 0; }
+.gallery .molecule { flex: 0 1 224px; }
+.plus { color: #94a3b8; font: 20px/1 sans-serif; }
+.arrow { flex-shrink: 0; color: #2563eb; font: 26px/1 sans-serif; }
+.down { display: none; }
+.details { margin-top: 8px; color: #64748b; font-size: 12px; }
+.details summary { width: fit-content; cursor: pointer; font-weight: 600; padding: 2px 0; }
+.code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-all; padding: 8px 0; font: 12px/1.6 monospace; user-select: text; }
+.materials { margin-top: 12px; }
+.materials .molecule { width: 192px; }
+.materials .gallery { justify-content: flex-start; }
+@media (max-width: 640px) {
+  .scheme { flex-direction: column; gap: 8px; padding: 8px; }
+  .side { width: 100%; }
+  .right { display: none; }
+  .down { display: inline; }
+  .molecule { width: 224px; }
+}

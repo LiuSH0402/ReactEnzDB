@@ -197,7 +197,7 @@ def build_scores() -> None:
             FROM (
               SELECT DISTINCT biopart_id, pdb_id AS structure_id FROM web_pdb_mappings
               UNION
-              SELECT DISTINCT biopart_id, model_entity_id AS structure_id FROM web_alphafold_mappings
+              SELECT DISTINCT biopart_id, model_entity_id AS structure_id FROM (SELECT * FROM web_alphafold_mappings WHERE status = 'found' AND NULLIF(TRIM(model_entity_id), '') IS NOT NULL AND (NULLIF(TRIM(cif_url), '') IS NOT NULL OR NULLIF(TRIM(pdb_url), '') IS NOT NULL))
             )
             GROUP BY biopart_id
             """

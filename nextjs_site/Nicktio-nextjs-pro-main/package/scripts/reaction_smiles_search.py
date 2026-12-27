@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import re
 import sqlite3
 import sys
@@ -9,6 +10,8 @@ from pathlib import Path
 from rdkit import Chem, DataStructs
 from rdkit import RDLogger
 from rdkit.Chem import rdFingerprintGenerator
+from structure_search_index import attach_index, canonicalize
+from retrosynthesis_mapping import match as match_reference_structures, structures as reference_structures
 
 RDLogger.DisableLog("rdApp.*")
 
@@ -45,14 +48,7 @@ def mol_from_term(term):
 
 
 def canonicalize_query_term(term):
-    if not term or not isinstance(term, str):
-        return None
-    mol = Chem.MolFromSmiles(term)
-    if mol is None:
-        return None
-    for atom in mol.GetAtoms():
-        atom.SetAtomMapNum(0)
-    return Chem.MolToSmiles(mol, canonical=True, isomericSmiles=True)
+    return canonicalize(term)
 
 
 def canonical_smiles(term):
@@ -123,8 +119,8 @@ def identity_rows(conn, term, side):
     params.append(term)
     canonical = canonical_smiles(term)
     if canonical:
-        clauses.append("smiles = ? OR smiles = ?")
-        params.extend([term, canonical])
+        clauses.append("smiles IN (SELECT raw_smiles FROM structure_search.structures WHERE canonical = ?)")
+        params.append(canonical)
     sql = f"""
         SELECT reaction_id, compound_id, compound_name, chebi_id, pubchem_id, smiles, side
         FROM web_reaction_compounds
@@ -149,31 +145,30 @@ def identity_rows(conn, term, side):
     return conn.execute(like_sql, like_params).fetchall(), "text"
 
 
-def fingerprint_scan(conn, pending_items, generator):
+def fingerprint_scan(conn, pending_items):
     if not pending_items:
         return []
-    rows = conn.execute(
-        """
-        SELECT reaction_id, compound_id, compound_name, chebi_id, pubchem_id, smiles, side
-        FROM web_reaction_compounds
-        WHERE smiles IS NOT NULL AND trim(smiles) <> ''
-        """
-    ).fetchall()
+    indexed = conn.execute("SELECT raw_smiles, fingerprint FROM structure_search.structures WHERE is_currency = 0").fetchall()
+    fingerprints = [DataStructs.CreateFromBinaryText(row["fingerprint"]) for row in indexed]
     matches = []
-    for row in rows:
-        smiles = row["smiles"]
-        if not smiles or smiles in COMMON_SMILES:
+    for item in pending_items:
+        scores = [0.0] * len(indexed)
+        for query_fp in item["fingerprints"]:
+            similarities = DataStructs.BulkTanimotoSimilarity(query_fp, fingerprints)
+            scores = [max(a, b) for a, b in zip(scores, similarities)]
+        hits = {row["raw_smiles"]: float(score) for row, score in zip(indexed, scores) if score >= 0.45}
+        if not hits:
             continue
-        mol = Chem.MolFromSmiles(smiles)
-        if mol is None:
-            continue
-        fingerprint = generator.GetFingerprint(mol)
-        for item in pending_items:
-            if item["side"] in {"left", "right"} and row["side"] and row["side"] != item["side"]:
-                continue
-            score = float(DataStructs.TanimotoSimilarity(item["fingerprint"], fingerprint))
-            if score >= 0.45:
-                matches.append((row, item, score, "fingerprint"))
+        # Only retrieve participant rows for matching structures, on the requested side.
+        params = [json.dumps(list(hits))]
+        if item["side"] in {"left", "right"}:
+            params.append(item["side"])
+        rows = conn.execute(f"""
+            SELECT reaction_id, compound_id, compound_name, chebi_id, pubchem_id, smiles, side
+            FROM web_reaction_compounds
+            WHERE smiles IN (SELECT value FROM json_each(?)) {side_sql(item['side'])}
+        """, params).fetchall()
+        matches.extend((row, item, hits[row["smiles"]], "fingerprint") for row in rows)
     return matches
 
 
@@ -250,20 +245,77 @@ def main():
         print(json.dumps({"rows": [], "query_terms": [], "total": 0}))
         return
 
-    conn = sqlite3.connect(db_path)
+    conn = sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
+    attach_index(conn, db_path, generator, COMMON_SMILES)
+    # Two-sided molecular queries use the very same conservative matcher as
+    # Tools: query-side coverage, retained stereo/isotopes, and source direction.
+    shared_matches = None
+    resolved_terms = []
+    if substrate_terms and product_terms:
+        for item in query_items:
+            if item["mol"] is not None:
+                resolved_terms.append(item["term"])
+                continue
+            aliases, method = identity_rows(conn, item["term"], "any")
+            parsed_aliases = [reference_structures(row["smiles"]) for row in aliases]
+            parsed_aliases = [value for value in parsed_aliases if value]
+            # Resolve exact names/IDs only when they identify one normalized
+            # structure. Never choose one stereoisomer from an ambiguous name.
+            if method != "identity" or not parsed_aliases or len({value[1] for value in parsed_aliases}) != 1:
+                resolved_terms = []
+                break
+            resolved_terms.append(parsed_aliases[0][0])
+    if resolved_terms:
+        lookup = Path(os.environ.get("REACTENZDB_RETROSYNTHESIS_LOOKUP_DB", str(db_path.with_name("retrosynthesis_reaction_lookup.sqlite"))))
+        if not lookup.is_file():
+            raise RuntimeError("The shared reaction lookup is unavailable")
+        shared = match_reference_structures(lookup, {"precursors": ".".join(resolved_terms[:len(substrate_terms)]), "product": ".".join(resolved_terms[len(substrate_terms):])}, limit=100000)
+        shared_matches = {}
+        for match in shared["matches"]:
+            current = conn.execute("SELECT reaction_direction,reaction_equation_display FROM web_reactions WHERE reaction_id=?", (match["reaction_id"],)).fetchone()
+            if current and current["reaction_direction"] == match["reaction_direction"] and current["reaction_equation_display"] == match["equation"]:
+                shared_matches.setdefault(match["reaction_id"], match)
+        if args.match_mode == "complete":
+            results = []
+            for rid, match in shared_matches.items():
+                meta = conn.execute("""SELECT rid.reactenz_reaction_id,wr.* FROM web_reactions wr
+                  JOIN web_reaction_ids rid ON rid.reaction_id=wr.reaction_id WHERE wr.reaction_id=?""", (rid,)).fetchone()
+                results.append({**{key:meta[key] for key in ("reactenz_reaction_id","reaction_id","reaction_direction","reaction_equation_display","enzyme_count","kinetics_count","all_participants_have_smiles","ec_number","rhea_id","kegg_reaction_id","metacyc_reaction_id")},
+                    "smiles_similarity_score":1.0,"matched_query_count":len(query_items),"query_count":len(query_items),
+                    "matched_compounds":", ".join(item["term"] for item in query_items),
+                    "match_methods": "exact structures" if match["match_basis"] == "exact_query_structures" else "protonation normalized",
+                    "structure_match":match})
+            print(json.dumps({"rows":results[max(0,args.offset):max(0,args.offset)+max(1,min(args.limit,50))],
+                "query_terms":[item["term"] for item in query_items],"total":len(results),
+                "normalization_policy":shared["normalization_policy"],"query_side_coverage":True}))
+            return
+
     reaction_matches = defaultdict(list)
     pending_fingerprint = []
+    invalid_terms = []
     for item in query_items:
         rows, method = identity_rows(conn, item["term"], item["side"])
+        if not rows and item["mol"] is None:
+            term = item["term"]
+            looks_structural = bool(re.fullmatch(r"(?:Br|Cl|Si|Na|Li|Mg|Ca|Fe|Zn|Se|[BCNOPSFIconbpsH]|\d|[\[\]().@+\-=#\\/:%])+", term)) and any(token in term for token in "[]=#@()\\/")
+            invalid_terms.append({"term": term, "side": item["side"], "reason": "invalid_smiles" if looks_structural else "unrecognized"})
         if rows:
             for row in rows:
                 add_match(reaction_matches, row, item, 1.0, method)
-            continue
-        if item["fingerprint"] is not None:
+        item["fingerprints"] = [item["fingerprint"]] if item["fingerprint"] is not None else []
+        if not item["fingerprints"] and method == "identity" and rows:
+            raw = json.dumps(list({row["smiles"] for row in rows if row["smiles"]}))
+            resolved = conn.execute("SELECT DISTINCT fingerprint FROM structure_search.structures WHERE raw_smiles IN (SELECT value FROM json_each(?))", (raw,)).fetchall()
+            item["fingerprints"] = [DataStructs.CreateFromBinaryText(row["fingerprint"]) for row in resolved]
+        if args.match_mode == "related" and item["fingerprints"]:
             pending_fingerprint.append(item)
 
-    for row, item, score, method in fingerprint_scan(conn, pending_fingerprint, generator):
+    if invalid_terms:
+        print(json.dumps({"rows": [], "total": 0, "status": "invalid_input" if any(item["reason"] == "invalid_smiles" for item in invalid_terms) else "unrecognized_input", "invalid_terms": invalid_terms}))
+        return
+
+    for row, item, score, method in fingerprint_scan(conn, pending_fingerprint):
         add_match(reaction_matches, row, item, score, method)
 
     reaction_ids = list(reaction_matches)
@@ -287,6 +339,8 @@ def main():
 
     results = []
     for meta in meta_rows:
+        if shared_matches is not None and meta["reaction_id"] in shared_matches:
+            continue
         matches = reaction_matches[meta["reaction_id"]]
         best_by_query = {}
         for match in matches:

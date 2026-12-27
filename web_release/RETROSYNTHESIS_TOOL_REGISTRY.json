@@ -1,0 +1,230 @@
+{
+  "registry_version": "1.0",
+  "generated_at_utc": "2026-11-20T05:54:42.164468+00:00",
+  "release_version": "1.0",
+  "policy": {
+    "prediction_is_not_evidence": true,
+    "score_policy": "Scores and ranks are model-specific and are not calibrated probabilities or comparable across tools.",
+    "mapping_policy": "ReactEnzDB assigns enzyme candidates only after a separate exact or explicitly labelled contextual reaction match.",
+    "redistribution_policy": "Third-party code and model weights are not included in ReactEnzDB downloads unless their redistribution terms are independently verified.",
+    "taxonomy": {
+      "live_single_step_predictor": "A local CPU adapter executes one upstream single-step model component.",
+      "rule_and_activity_resource": "Source-attributed rules or activity records are browsable/downloadable; no upstream planner is executed.",
+      "case_study_subnetwork_resource": "Published pathway/subnetwork outputs are browsable/downloadable; no optimization job is executed.",
+      "indexed_pathway_search": "Candidate pathways precomputed with MetQuest from a versioned metabolic network.",
+      "indexed_single_step_predictor": "Single-step precursor candidates returned from verified model runs for a defined metabolite panel."
+    }
+  },
+  "tools": [
+    {
+      "tool_id": "gsetretro",
+      "name": "GSETRetro",
+      "capability_class": "live_single_step_predictor",
+      "reactenzdb_status": "local_cpu_adapter_verified",
+      "reactenzdb_scope": "GSETRetro uses the GSETransformer model to predict single-step precursors for a target molecule.",
+      "input": "One target molecule as SMILES.",
+      "output": "Ranked precursor SMILES proposed by the upstream single-step model.",
+      "upstream_repository": "https://github.com/momozhangcn/GSETRetro",
+      "upstream_head_observed": "5bcc0be90dd3ab7c2177c8873db96abdc34395d8",
+      "source_snapshot_note": "The local source is an archive without Git metadata; equivalence to the observed upstream HEAD is not claimed.",
+      "paper": {
+        "citation": "Cong S, Zhang M, Song Y, et al. Graph-sequence enhanced transformer for template-free prediction of natural product biosynthesis. Patterns. 2025;6:101259.",
+        "doi": "10.1016/j.patter.2025.101259"
+      },
+      "software_archive": "https://doi.org/10.5281/zenodo.15023160",
+      "code_license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "source": "upstream LICENSE",
+        "url": "https://github.com/momozhangcn/GSETRetro/blob/5bcc0be90dd3ab7c2177c8873db96abdc34395d8/LICENSE"
+      },
+      "model_weights_license": {
+        "status": "verified",
+        "spdx": "CC-BY-4.0",
+        "url": "https://doi.org/10.5281/zenodo.15023160",
+        "source": "Author archive. The checkpoint SHA-256 matches the deployed file."
+      },
+      "checkpoint": {
+        "file": "model_best_acc_step_355000_avg.pt",
+        "available_in_local_audit": true,
+        "size_bytes": 261067968,
+        "sha256": "8df7abae827192d6fac9685f4cb801a248a3a43bbdd4a108547d115a37794d62",
+        "redistributed_by_reactenzdb": false
+      },
+      "enzyme_mapping": "Not emitted by the deployed adapter. ReactEnzDB performs a separate reaction match after prediction."
+    },
+    {
+      "tool_id": "readretro",
+      "name": "READRetro",
+      "capability_class": "live_single_step_predictor",
+      "reactenzdb_status": "local_cpu_adapter_verified",
+      "reactenzdb_scope": "Runs only the Graph2SMILES biochemical checkpoint. The full dual-view ensemble, retrievers, and multi-step Retro* workflow are not exposed.",
+      "input": "One target molecule as SMILES.",
+      "output": "Ranked precursor SMILES proposed by the Graph2SMILES component.",
+      "upstream_repository": "https://github.com/SeulLee05/READRetro",
+      "upstream_head_observed": "4a5b77c886cb4feb788d97aaa4c1b003b0c388b0",
+      "source_snapshot_note": "The local source is an archive without Git metadata; equivalence to the observed upstream HEAD is not claimed.",
+      "paper": {
+        "citation": "Kim T, Lee S, Kwak Y, et al. READRetro: natural product biosynthesis predicting with retrieval-augmented dual-view retrosynthesis. New Phytologist. 2024;243:2512-2527.",
+        "doi": "10.1111/nph.20012"
+      },
+      "data_archive": "https://doi.org/10.5281/zenodo.11485641",
+      "code_license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "source": "upstream LICENSE",
+        "url": "https://github.com/SeulLee05/READRetro/blob/4a5b77c886cb4feb788d97aaa4c1b003b0c388b0/LICENSE"
+      },
+      "model_weights_license": {
+        "status": "verified",
+        "spdx": "CC-BY-4.0",
+        "url": "https://doi.org/10.5281/zenodo.11485641",
+        "source": "Author archive. The checkpoint SHA-256 matches the deployed file."
+      },
+      "checkpoint": {
+        "file": "g2s/saved_models/biochem.pt",
+        "available_in_local_audit": true,
+        "size_bytes": 87217492,
+        "sha256": "ef60225ca67790857b4abc62a603feca15ae7cc2f5f369bf99afe0abe7d2b643",
+        "redistributed_by_reactenzdb": false
+      },
+      "enzyme_mapping": "Not emitted by the deployed component. ReactEnzDB performs a separate reaction match after prediction."
+    },
+    {
+      "tool_id": "biog2g",
+      "name": "BioG2G",
+      "capability_class": "indexed_single_step_predictor",
+      "reactenzdb_status": "verified_precomputed_single_step",
+      "reactenzdb_scope": "Enter a target SMILES to retrieve single-step precursor candidates precomputed with BioG2G for the listed common metabolites.",
+      "input": "One metabolite as SMILES. Equivalent encodings and common acid/base forms are recognized. Stereochemistry is preserved.",
+      "output": "Up to ten distinct precursor sets in model order.",
+      "upstream_repository": "https://github.com/LinaDongXMU/BioG2G_ESR",
+      "upstream_head_observed": "79e227f91a80c88c58ecf6120d473781423b90ca",
+      "paper": {
+        "citation": "Dong L, Yao L, Yang Y, Gao Y, Jiang Z, Wang B. Enhancing biocatalytic retrosynthesis with a graph-to-graph model. Chemical Science. 2026;17:20461–20476.",
+        "doi": "10.1039/d6sc04187f"
+      },
+      "code_license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "source": "LICENSE in the author repository",
+        "url": "https://github.com/LinaDongXMU/BioG2G_ESR/blob/79e227f91a80c88c58ecf6120d473781423b90ca/LICENSE"
+      },
+      "model_weights_license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "source": "https://doi.org/10.5281/zenodo.18946761",
+        "url": "https://doi.org/10.5281/zenodo.18946761"
+      },
+      "checkpoint": {
+        "file": "checkpoint/main/plus/checkpoint_best.pt",
+        "size_bytes": 779184015,
+        "sha256": "e1100f8e7175691ae56a863d4345bb23cec635e973853c992dc6fe1430e98088",
+        "redistributed_by_reactenzdb": false
+      },
+      "supported_targets": [
+        {
+          "name": "Acetate (acetic acid)",
+          "smiles": "CC(=O)O"
+        },
+        {
+          "name": "Lactate (L-lactic acid)",
+          "smiles": "C[C@H](O)C(=O)O"
+        },
+        {
+          "name": "Lactic acid (unspecified stereochemistry)",
+          "smiles": "CC(O)C(=O)O"
+        },
+        {
+          "name": "Pyruvate (pyruvic acid)",
+          "smiles": "CC(=O)C(=O)O"
+        },
+        {
+          "name": "Succinate (succinic acid)",
+          "smiles": "O=C(O)CCC(=O)O"
+        },
+        {
+          "name": "Fumarate (fumaric acid)",
+          "smiles": "O=C(O)/C=C/C(=O)O"
+        },
+        {
+          "name": "Citrate (citric acid)",
+          "smiles": "O=C(O)CC(O)(CC(=O)O)C(=O)O"
+        },
+        {
+          "name": "Glycerol",
+          "smiles": "OCC(O)CO"
+        },
+        {
+          "name": "Glycine",
+          "smiles": "NCC(=O)O"
+        },
+        {
+          "name": "L-Alanine",
+          "smiles": "C[C@H](N)C(=O)O"
+        },
+        {
+          "name": "Glycolate (glycolic acid)",
+          "smiles": "O=C(O)CO"
+        }
+      ],
+      "enzyme_mapping": "A separate ReactEnzDB reaction match is available on request."
+    },
+    {
+      "tool_id": "retrobiocat",
+      "name": "RetroBioCat",
+      "capability_class": "live_rule_based_planner",
+      "reactenzdb_status": "bounded_cpu_pathway_planner_verified",
+      "reactenzdb_scope": "Executes a bounded one-to-five-step RetroBioCat biocatalytic rule network and returns ranked routes with enzyme classes, cofactors, and purchasable end-material scores. The legacy Flask administration and user-account system, MongoDB activity scoring, and AiZynthFinder chemical policy model are not exposed.",
+      "input": "One target molecule as SMILES, a maximum pathway length of one to five steps, and the number of routes to return.",
+      "output": "Ranked rule-based biocatalytic pathways with reaction names, precursor SMILES, enzyme classes, cofactors, and starting-material availability scores.",
+      "upstream_repository": "https://doi.org/10.6084/m9.figshare.12698072.v7",
+      "paper": {
+        "citation": "Finnigan W, Hepworth LJ, Flitsch SL, Turner NJ. RetroBioCat as a computer-aided synthesis planning tool for biocatalytic reactions and cascades. Nature Catalysis. 2021;4:98-104.",
+        "doi": "10.1038/s41929-020-00556-z"
+      },
+      "code_license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "source": "Figshare software v7",
+        "url": "https://doi.org/10.6084/m9.figshare.12698072.v7"
+      },
+      "data_license": {
+        "status": "verified",
+        "spdx": "CC-BY-4.0",
+        "source": "Figshare database files v7",
+        "doi": "10.6084/m9.figshare.12696482.v7",
+        "url": "https://doi.org/10.6084/m9.figshare.12696482.v7"
+      },
+      "enzyme_mapping": "Generic assay labels and enzyme types are retained as source metadata and are not forced onto UniProt-level ReactEnzDB enzymes."
+    },
+    {
+      "tool_id": "metquest",
+      "name": "MetQuest",
+      "capability_class": "indexed_pathway_search",
+      "reactenzdb_status": "precomputed_metquest_index",
+      "reactenzdb_scope": "Search candidate pathways in the Escherichia coli (E. coli) metabolic network only, using e.coli.net 1.2 and MetQuest 0.1.34.",
+      "input": "Source and target metabolite with compartment, and a limit of one to three reactions.",
+      "output": "Acyclic candidate pathways with model reaction IDs, names and directions.",
+      "upstream_repository": "https://github.com/RamanLab/metquest",
+      "upstream_release": "0.1.34",
+      "paper": {
+        "citation": "Ravikrishnan A, Nasre M, Raman K. Enumerating all possible biosynthetic pathways in metabolic networks. Scientific Reports. 2018;8:9932.",
+        "doi": "10.1038/s41598-018-28007-7"
+      },
+      "code_license": {
+        "status": "verified",
+        "spdx": "GPL-2.0",
+        "source": "LICENSE in the MetQuest 0.1.34 source distribution",
+        "url": "https://github.com/RamanLab/metquest/blob/master/LICENSE"
+      },
+      "data_license": {
+        "status": "verified",
+        "spdx": "CC0-1.0",
+        "source": "https://ecoli.sourceforge.net/",
+        "url": "https://ecoli.sourceforge.net/"
+      },
+      "enzyme_mapping": "Results use e.coli.net model reaction identifiers and compartments."
+    }
+  ]
+}

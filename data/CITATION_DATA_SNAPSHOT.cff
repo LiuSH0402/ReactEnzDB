@@ -1,31 +1,14 @@
 cff-version: 1.2.0
-
-message: "Cite the data release and snapshot used in your analysis."
-
-title: "ReactEnzDB: Reaction-centered Enzyme Evidence and Implementation Database, release 2026.09.1"
-
 type: dataset
-
-version: "2026.09.1-public-scope-20261030-public"
-
+title: "ReactEnzDB 1.0 public data"
+message: "Cite the database version and the exact public snapshot used."
+version: "1.0"
 authors:
-
   - family-names: "Liu"
-
     given-names: "Shanghua"
-
     affiliation: "University of Electronic Science and Technology of China"
-
-keywords:
-
-  - enzyme
-
-  - reaction
-
-  - biosynthesis
-
-  - database
-
-  - biocatalysis
-
-date-released: "2026-10-30"
+url: "http://reactenzdb.lin-group.cn/downloads"
+identifiers:
+  - type: other
+    value: "1.0-20261130-public-ids.6"
+    description: "Public download revision"

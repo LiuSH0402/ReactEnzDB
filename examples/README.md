@@ -1,5 +1,9 @@
 # Examples
 
+For the manuscript, use [the recorded acetate example](../reproducibility/acetate_case/route.json) and [the verification instructions](../reproducibility/README.md).
+
+## Historical development examples
+
 - `single_step/query.json`: a PAL reaction query from L-phenylalanine to trans-cinnamate.
 - `multistep/recorded_route_20261031.json`: a recorded two-step candidate route, retaining its historical verification status.
 

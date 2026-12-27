@@ -4,10 +4,12 @@ import argparse
 import csv
 import gzip
 import hashlib
+import html
 import json
 import re
 import sqlite3
 import sys
+import unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -116,9 +118,17 @@ def normalize_chebi(value: str | None) -> str | None:
 def normalize_name(value: str | None) -> str:
     if not value:
         return ""
-    text = value.strip().lower().replace("−", "-").replace("＋", "+")
+    text = re.sub(r"<[^>]+>", "", html.unescape(value))
+    text = unicodedata.normalize("NFKC", text).strip().lower().replace("−", "-").replace("＋", "+")
+    text = text.replace("α", "alpha").replace("β", "beta")
     text = re.sub(r"\s+", " ", text)
-    return text
+    aliases = {
+        "water": "h2o", "oxygen": "o2", "dioxygen": "o2", "h(+)": "h+", "proton": "h+",
+        "carbon dioxide": "co2", "ammonium": "nh4+", "nh4(+)": "nh4+", "nad(+)": "nad+",
+        "nadp(+)": "nadp+", "coenzyme a": "coa", "glycerone phosphate": "dihydroxyacetone phosphate",
+        "udp-glc": "udp-glucose", "udp-gal": "udp-galactose", "oleanolicacid": "oleanolic acid",
+    }
+    return aliases.get(text, text)
 
 
 def canonical_smiles(value: str | None, isomeric: bool = True) -> tuple[str | None, Chem.Mol | None]:
@@ -181,12 +191,8 @@ def token_assignments(tokens: list[tuple[float, str, bool]], participants: list[
             coefficient, _, explicit = tokens[token_index]
             assignments[index] = (coefficient, "equation_explicit" if explicit else "equation_implicit_one")
             unused.remove(token_index)
-    if len(tokens) == len(participants):
-        for index in range(len(participants)):
-            if index in assignments:
-                continue
-            coefficient, _, explicit = tokens[index]
-            assignments[index] = (coefficient, "equation_order_explicit" if explicit else "equation_order_implicit_one")
+    # Equal list lengths do not prove equal order. An unmatched label must not
+    # inherit a coefficient from a different compound at the same position.
     return assignments
 
 

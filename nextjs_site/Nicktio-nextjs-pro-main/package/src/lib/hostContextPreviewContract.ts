@@ -1,3 +1,4 @@
+import { apiRecordValues } from "@/lib/apiRecordValues";
 import { createHash } from "node:crypto";
 import { keggAccessPolicy } from "./keggSourcePolicy.mjs";
 
@@ -43,7 +44,7 @@ export const previewManifest = {
     version_ref: "Source model tag, version, commit or documented reference as recorded in staging.",
     qc_verdict: "Model QC category from staging, not permission to publish or proof of comparability.",
     reactenz_reaction_id: "Stable public reaction ID R00001 format.",
-    reaction_id: "Internal reaction key OENA… retained for staging joins.",
+    reaction_id: "Reaction identifier for joins within the selected API representation.",
     step: "One-based input order; repeated reaction IDs are retained.",
     requested_direction: "User-declared forward/reverse/unspecified relative to displayed ReactEnzDB equation.",
     mapping_status: "Public model-release mapping category; KEGG-dependent rows are UNRESOLVED with WITHHELD_KEGG_POLICY. NOT_MAPPED is not biological absence.",
@@ -81,7 +82,8 @@ export function previewTsv(fields: readonly string[], rows: Array<Record<string,
   return [fields.join("\t"), ...rows.map((row) => fields.map((field) => safeCell(row[field])).join("\t"))].join("\n") + "\n";
 }
 
-export function previewResponse(body: string, type: "json" | "tsv", filename?: string): Response {
+export async function previewResponse(body: string, type: "json" | "tsv", filename?: string): Promise<Response> {
+  body = await apiRecordValues(body);
   const digest = createHash("sha256").update(body, "utf8").digest("hex");
   const headers = new Headers({
     "Content-Type": type === "json" ? "application/json; charset=utf-8" : "text/tab-separated-values; charset=utf-8",

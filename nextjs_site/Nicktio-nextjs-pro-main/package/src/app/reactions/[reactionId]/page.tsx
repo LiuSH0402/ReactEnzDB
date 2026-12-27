@@ -1,8 +1,12 @@
+import { publicRecordValues } from "@/lib/publicRecordValues";
+import { chemicalText } from "@/lib/chemicalText";
+import KineticContext from "@/components/ReactEnz/KineticContext";
 import { formatExperimentalConditions } from "@/lib/experimentalConditions";
 import { presentAttributeValue } from "@/lib/dataPresentation";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { balanceLabel } from "@/lib/balance-display";
 import type { Metadata } from "next";
 import { annotationCoverageLabel, structureCoverageLabel } from "@/lib/qualitySemantics";
 import Badge from "@/components/ReactEnz/Badge";
@@ -10,13 +14,15 @@ import DetailJumpNav from "@/components/ReactEnz/DetailJumpNav";
 import AttributeExternalCheck, { buildAttributeCheckMap } from "@/components/ReactEnz/AttributeExternalCheck";
 import DataStatus, { displayValue, type DataStatusKind } from "@/components/ReactEnz/DataStatus";
 import DetailDownloadLink from "@/components/ReactEnz/DetailDownloadLink";
+import DetailPagination from "@/components/ReactEnz/DetailPagination";
 import ExternalDbLink, { ExternalDbLinks, externalDbUrl } from "@/components/ReactEnz/ExternalDbLink";
 import KineticExternalCheck, { buildKineticCheckMap } from "@/components/ReactEnz/KineticExternalCheck";
 import McsaMechanismPanel from "@/components/ReactEnz/McsaMechanismPanel";
 import SpecificReactionEvidence from "@/components/ReactEnz/SpecificReactionEvidence";
 import ExperimentalExpressionEvidence from "@/components/ReactEnz/ExperimentalExpressionEvidence";
 import ReactionStandardizationPanel from "@/components/ReactEnz/ReactionStandardizationPanel";
-import { getReactionEvidenceBundle } from "@/lib/evidence-release";
+import { getDetailEvidenceBundle } from "@/lib/evidence-release";
+import { detailHref, detailPage, type DetailSearchParams } from "@/lib/detailListParams";
 import { getExpressionEvidenceForReaction } from "@/lib/expressionEvidence";
 import { getReactionStandardizationBundle } from "@/lib/reaction-standardization";
 import { getLocalMappingsForReaction } from "@/lib/hostMappingLocalPreview";
@@ -25,6 +31,7 @@ import {
   getReactionChassis,
   getReactionCompounds,
   getReactionEnzymes,
+  getReactionSourceOrganisms,
   getReactionAttributeEvidences,
   getReactionAttributeExternalChecks,
   getReactionKineticExternalChecks,
@@ -79,44 +86,44 @@ export default async function ReactionDetailPage({ params, searchParams }: PageP
   const reaction = getReaction(reactionId);
   if (!reaction) notFound();
 
-  const compounds = getReactionCompounds(reaction.reaction_id);
-  const enzymes = getReactionEnzymes(reaction.reaction_id, 80);
-  const chassisRecords = getReactionChassis(reaction.reaction_id);
+  const compounds = publicRecordValues(getReactionCompounds(reaction.reaction_id));
+  const enzymes = publicRecordValues(getReactionEnzymes(reaction.reaction_id, 80));
+  const chassisRecords = publicRecordValues(getReactionChassis(reaction.reaction_id));
   const filters = (await searchParams) ?? {};
   const requestedPage = Number(Array.isArray(filters.kineticsPage) ? filters.kineticsPage[0] : filters.kineticsPage);
   const kineticPageSize = 200;
   const kineticPages = Math.max(1, Math.ceil(Number(reaction.kinetics_count ?? 0) / kineticPageSize));
   const kineticPage = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, kineticPages) : 1;
   const kineticOffset = (kineticPage - 1) * kineticPageSize;
-  const kinetics = getReactionKinetics(reaction.reaction_id, kineticPageSize, kineticOffset);
-  const kineticPageHref = (page: number) => `/reactions/${encodeURIComponent(reaction.reactenz_reaction_id)}?kineticsPage=${page}#kinetics`;
-  const kineticExternalChecks = getReactionKineticExternalChecks(reaction.reaction_id, 100);
+  const kinetics = publicRecordValues(getReactionKinetics(reaction.reaction_id, kineticPageSize, kineticOffset));
+  const kineticPageHref = (page: number) => detailHref(`/reactions/${encodeURIComponent(reaction.reactenz_reaction_id)}`, filters, { kineticsPage: page }, "kinetics");
+  const kineticExternalChecks = publicRecordValues(getReactionKineticExternalChecks(reaction.reaction_id, 100));
   const kineticExternalCheckMap = buildKineticCheckMap(kineticExternalChecks);
-  const xrefs = getReactionXrefs(reaction.reaction_id);
-  const references = getReactionReferences(reaction.reaction_id, 80);
-  const attributeEvidences = getReactionAttributeEvidences(reaction.reaction_id, 100);
-  const attributeExternalChecks = getReactionAttributeExternalChecks(reaction.reaction_id, 100);
+  const xrefs = publicRecordValues(getReactionXrefs(reaction.reaction_id));
+  const references = publicRecordValues(getReactionReferences(reaction.reaction_id, 80));
+  const attributeEvidences = publicRecordValues(getReactionAttributeEvidences(reaction.reaction_id, 100));
+  const attributeExternalChecks = publicRecordValues(getReactionAttributeExternalChecks(reaction.reaction_id, 100));
   const attributeExternalCheckMap = buildAttributeCheckMap(attributeExternalChecks);
-  const pathways = getReactionPathways(reaction.reaction_id);
+  const pathways = publicRecordValues(getReactionPathways(reaction.reaction_id));
   const mnxReactionIds = xrefs.filter((xref) => xref.xref_db === "mnx_reaction").map((xref) => xref.xref_value).join(";");
-  const mcsaEntries = getReactionMcsaEntries(reaction.reaction_id, 12);
-  const mcsaResidues = getReactionMcsaResidues(reaction.reaction_id, 160);
-  const mcsaMechanisms = getReactionMcsaMechanisms(reaction.reaction_id, 20);
-  const mcsaSteps = getReactionMcsaMechanismSteps(reaction.reaction_id, 180);
-  const mcsaCompounds = getReactionMcsaCompounds(reaction.reaction_id, 120);
-  const mcsaReferences = getReactionMcsaReferences(reaction.reaction_id, 160);
-  const retrosynthesisLinks = getReactionRetrosynthesisLinks(reaction, 40);
-  const localHostMappings = getLocalMappingsForReaction(reaction.reaction_id);
+  const mcsaEntries = publicRecordValues(getReactionMcsaEntries(reaction.reaction_id, 12));
+  const mcsaResidues = publicRecordValues(getReactionMcsaResidues(reaction.reaction_id, 160));
+  const mcsaMechanisms = publicRecordValues(getReactionMcsaMechanisms(reaction.reaction_id, 20));
+  const mcsaSteps = publicRecordValues(getReactionMcsaMechanismSteps(reaction.reaction_id, 180));
+  const mcsaCompounds = publicRecordValues(getReactionMcsaCompounds(reaction.reaction_id, 120));
+  const mcsaReferences = publicRecordValues(getReactionMcsaReferences(reaction.reaction_id, 160));
+  const retrosynthesisLinks = publicRecordValues(getReactionRetrosynthesisLinks(reaction, 40));
+  const localHostMappings = publicRecordValues(getLocalMappingsForReaction(reaction.reaction_id));
   const recordedHostMappings = localHostMappings?.filter((row) => row.mapping_status !== "NOT_MAPPED") ?? [];
-  const candidateComparisons = getReactionCandidateComparison(reaction.reaction_id, 50);
-  const reactionEvidence = getReactionEvidenceBundle(reaction.reactenz_reaction_id, { limit: 30, pairLimit: 80 });
-  const experimentalExpression = getExpressionEvidenceForReaction(reaction.reaction_id, reaction.reactenz_reaction_id, 12);
-  const sequenceFamilies = getReactionSequenceClusters(reaction.reaction_id, 60, 30);
-  const standardizationBundle = getReactionStandardizationBundle(reaction.reaction_id);
+  const displayDirection = localHostMappings?.[0]?.effective_display_direction ?? reaction.reaction_direction;
+  const candidateComparisons = publicRecordValues(getReactionCandidateComparison(reaction.reaction_id, 40));
+  const reactionEvidence = publicRecordValues(getDetailEvidenceBundle("reaction", reaction.reactenz_reaction_id, filters));
+  const experimentalExpression = publicRecordValues(getExpressionEvidenceForReaction(reaction.reaction_id, reaction.reactenz_reaction_id, 12));
+  const sequenceFamilies = publicRecordValues(getReactionSequenceClusters(reaction.reaction_id, 60, 30));
+  const standardizationBundle = publicRecordValues(getReactionStandardizationBundle(reaction.reaction_id));
   const left = compounds.filter((compound) => compound.side === "left");
   const right = compounds.filter((compound) => compound.side === "right");
-  const organismCounts = new Map<string, number>();
-  const organismIds = new Map<string, string>();
+  const sourceOrganisms = publicRecordValues(getReactionSourceOrganisms(reaction.reaction_id));
   const chassisCounts = new Map<string, { id: string | null; count: number }>();
 
   for (const record of chassisRecords) {
@@ -127,21 +134,10 @@ export default async function ReactionDetailPage({ params, searchParams }: PageP
       if (!current.id && record.reactenz_chassis_id) current.id = record.reactenz_chassis_id;
       chassisCounts.set(record.chassis_label, current);
     }
-    if (record.organism) {
-      organismCounts.set(record.organism, (organismCounts.get(record.organism) ?? 0) + 1);
-      if (record.reactenz_organism_id) organismIds.set(record.organism, record.reactenz_organism_id);
-    }
   }
 
-  for (const enzyme of enzymes) {
-    if (enzyme.organism && !organismCounts.has(enzyme.organism)) {
-      organismCounts.set(enzyme.organism, 1);
-    }
-    if (enzyme.organism && enzyme.reactenz_organism_id) organismIds.set(enzyme.organism, enzyme.reactenz_organism_id);
-  }
-
-  const organismSummary = Array.from(organismCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 12);
-  const chassisSummary = Array.from(chassisCounts.entries()).sort((a, b) => b[1].count - a[1].count).slice(0, 12);
+  const organismSummary = sourceOrganisms;
+  const chassisSummary = Array.from(chassisCounts.entries()).sort((a, b) => b[1].count - a[1].count);
   const richnessScore = Number(reaction.evidence_score ?? 0);
   const richnessTier = storedRichnessTier(reaction.evidence_tier, richnessScore);
   const evidenceProfile = buildReactionEvidenceProfile({
@@ -168,7 +164,7 @@ export default async function ReactionDetailPage({ params, searchParams }: PageP
     ...(kinetics.length ? [{ id: "kinetics", label: "Kinetics" }] : []),
     ...(experimentalExpression.length ? [{ id: "experimental-expression", label: "Expression evidence" }] : []),
     { id: "host-context", label: "Host context" },
-    ...(organismSummary.length || chassisSummary.length ? [{ id: "relationships", label: "Source & annotations" }] : []),
+    { id: "relationships", label: "Source & annotations" },
     ...(mcsaEntries.length ? [{ id: "mechanism", label: "Mechanism context" }] : []),
     ...(pathways.length ? [{ id: "pathways", label: "Pathways" }] : []),
     ...(retrosynthesisLinks.length ? [{ id: "retrosynthesis", label: "Retrosynthesis" }] : []),
@@ -189,8 +185,8 @@ export default async function ReactionDetailPage({ params, searchParams }: PageP
                     ? standardizationBundle.standardization.structure_completeness_status.replaceAll("_", " ")
                     : reaction.all_participants_have_smiles ? "SMILES complete" : "partial structure"}
                 </Badge>
-                <Badge tone="slate">Direction {reaction.reaction_direction ?? "not curated"}</Badge>
-                {fullBalance ? <Badge tone={fullBalance.mass_balance_status === "balanced" ? "green" : "amber"}>mass {fullBalance.mass_balance_status.replaceAll("_", " ")}</Badge> : null}
+                <Badge tone="slate">Direction {displayDirection ?? "not reported"}</Badge>
+                {fullBalance ? <Badge tone={fullBalance.mass_balance_status === "balanced" ? "green" : "amber"}>mass {balanceLabel(fullBalance.mass_balance_status)}</Badge> : null}
                 {standardizationBundle ? <Badge tone={standardizationConflicts ? "amber" : "green"}>{standardizationConflicts} mapping conflicts</Badge> : null}
                 <Badge tone={confidenceTone(richnessScore)}>{annotationCoverageLabel(richnessTier)} · {richnessScore}/100</Badge>
               </div>
@@ -202,7 +198,6 @@ export default async function ReactionDetailPage({ params, searchParams }: PageP
               <p className="text-sm text-muted">Raw equation: {reaction.reaction_equation_raw}</p>
             ) : null}
             <dl className="mt-7 grid gap-x-8 gap-y-4 text-sm md:grid-cols-2 xl:grid-cols-4">
-              <Meta label="Internal reaction ID" value={reaction.reaction_id} />
               <Meta label="Participants" value={reaction.participant_count} />
               <Meta label="SMILES coverage" value={`${reaction.smiles_count}/${reaction.participant_count}`} />
               <Meta label="Association records" value={reaction.enzyme_pair_count} />
@@ -225,12 +220,12 @@ export default async function ReactionDetailPage({ params, searchParams }: PageP
                 value={reaction.enzyme_count}
               />
               <ConnectionCard
-                href={organismSummary.length ? "#relationships" : "/organisms"}
+                href="#source-organisms"
                 label="Source organisms"
-                value={organismCounts.size}
+                value={sourceOrganisms.length}
               />
               <ConnectionCard
-                href={chassisSummary.length ? "#relationships" : "/chassis"}
+                href="#chassis-annotations"
                 label="Chassis annotations"
                 value={chassisCounts.size}
               />
@@ -246,7 +241,7 @@ export default async function ReactionDetailPage({ params, searchParams }: PageP
             <Section id="participants" title="Participants And Structures">
               <div className="grid items-center gap-5 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
                 <CompoundSide title="Reactants" compounds={left} />
-                <div className="flex h-full items-center justify-center text-3xl font-semibold text-primary">{reaction.reaction_direction ?? "="}</div>
+                <div className="flex h-full items-center justify-center text-3xl font-semibold text-primary">{displayDirection ?? "="}</div>
                 <CompoundSide title="Products" compounds={right} />
               </div>
             </Section>
@@ -264,13 +259,14 @@ export default async function ReactionDetailPage({ params, searchParams }: PageP
                 candidates={candidateComparisons}
                 reactionId={reaction.reactenz_reaction_id}
                 totalAssociated={reaction.enzyme_count ?? enzymes.length}
+                params={filters}
               />
             </Section>
           ) : null}
 
           {hasReactionEvidence ? (
             <Section id="reaction-evidence" title="Reaction-specific Enzyme Evidence">
-              <SpecificReactionEvidence bundle={reactionEvidence} />
+              <SpecificReactionEvidence bundle={reactionEvidence} searchParams={filters} />
             </Section>
           ) : null}
 
@@ -296,7 +292,7 @@ export default async function ReactionDetailPage({ params, searchParams }: PageP
 
           {kinetics.length ? (
             <Section id="kinetics" title="Kinetic Parameters">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-sm">
                 <p className="text-muted">Showing {kineticOffset + 1}–{kineticOffset + kinetics.length} of {Number(reaction.kinetics_count).toLocaleString()} kinetic records.</p>
                 {kineticPages > 1 ? (
                   <nav aria-label="Kinetic records pagination" className="flex flex-wrap items-center gap-4">
@@ -318,31 +314,31 @@ export default async function ReactionDetailPage({ params, searchParams }: PageP
 
           <Section id="host-context" title="Host Context">
             <div className="border-y border-border py-5 text-sm leading-7 dark:border-dark_border">
-              <p className="font-bold text-midnight_text dark:text-white">Reaction × model-release status: {localHostMappings ? "unreviewed preview · not curated" : "not released"}</p>
-              <p className="mt-2 text-muted">The release-qualified host mapping is under review. Hosts with no recorded model reaction are omitted. Omission is not biological absence, and a recorded mapping is not evidence that this reaction occurs in the organism.</p>
+              <p className="font-bold text-midnight_text dark:text-white">Reaction matches in source models: {localHostMappings ? recordedHostMappings.length.toLocaleString() : "not available"}</p>
+              <p className="mt-2 text-muted">Published records show corresponding reactions in fixed source models. Omission is not biological absence; a model record does not establish experimental activity in the organism.</p>
               {localHostMappings ? recordedHostMappings.length ? (
-                <div className="mt-5 overflow-x-auto border-y border-border dark:border-dark_border" role="region" aria-label="Unreviewed host mapping preview">
-                  <p className="py-3 text-sm text-muted">Fixed-model lookup, not yet manually reviewed. UNRESOLVED remains undecided.</p>
+                <div className="mt-5 overflow-x-auto border-y border-border dark:border-dark_border" role="region" aria-label="Published reaction model matches">
                   <table className="w-full min-w-[670px] text-left text-sm">
-                    <thead><tr className="text-xs uppercase text-muted"><th className="py-2 pr-4">Host model</th><th className="py-2 pr-4">Recorded status</th><th className="py-2 pr-4">Model reaction</th><th className="py-2">Direction relation</th></tr></thead>
+                    <thead><tr className="text-xs uppercase text-muted"><th className="py-2 pr-4">Host model</th><th className="py-2 pr-4">Gene rule</th><th className="py-2 pr-4">Model reaction</th><th className="py-2">Allowed direction*</th></tr></thead>
                     <tbody className="divide-y divide-border dark:divide-dark_border">{recordedHostMappings.map((row) => (
                       <tr key={row.release_id}>
                         <td className="py-2 pr-4"><Link className="font-semibold text-primary hover:underline" href={`/hosts/${row.host_id}`}>{row.scientific_name} · {row.strain}</Link><span className="block text-xs text-muted">{row.model_name}</span></td>
-                        <td className="py-2 pr-4 font-mono">{row.mapping_status}</td>
+                        <td className="py-2 pr-4 font-mono">{row.gene_association || "not recorded"}</td>
                         <td className="py-2 pr-4 font-mono">{row.model_reaction_id ?? "—"}</td>
-                        <td className="py-2 font-mono">{row.direction_relation}</td>
+                        <td className="py-2 font-mono">{JSON.parse(row.model_allowed_display_directions_json).length === 2 ? "Forward / reverse" : row.model_allowed_display_directions_json.includes("-1") ? "Reverse" : "Forward"}</td>
                       </tr>
                     ))}</tbody>
                   </table>
+                  <p className="py-2 text-xs text-muted">* Relative to the displayed reaction equation; source-model bounds, not measured enzyme activity.</p>
                 </div>
-              ) : <p className="mt-5 text-sm leading-7 text-muted">No model reaction was recorded for this ReactEnzDB reaction in the 30 fixed models.</p> : null}
+              ) : <p className="mt-5 text-sm leading-7 text-muted">No reaction match is included in the current public model set for this reaction.</p> : null}
               <div className="mt-3 font-semibold">
                 <Link className="text-primary hover:underline" href="/hosts">View the host model registry</Link>
               </div>
             </div>
           </Section>
 
-          {organismSummary.length || chassisSummary.length ? (
+
             <Section id="relationships" title="Source And Annotation Context">
               <div className="mb-4 text-sm leading-7 text-muted">
                 This section separates enzyme provenance from source-retained chassis annotations. Neither field is a curated engineering-host recommendation.
@@ -350,9 +346,9 @@ export default async function ReactionDetailPage({ params, searchParams }: PageP
               <div className="grid gap-6 lg:grid-cols-2">
                 <RelationshipList
                   emptyText="No source organism annotation available for this reaction."
-                  items={organismSummary.map(([label, count]) => ({
-                    href: organismIds.get(label)
-                      ? `/organisms/${organismIds.get(label)}`
+                  items={organismSummary.map(({ organism: label, association_count: count, reactenz_organism_id: id }) => ({
+                    href: id
+                      ? `/organisms/${id}`
                       : `/organisms?q=${encodeURIComponent(label)}`,
                     label,
                     meta: `${count.toLocaleString()} association records`,
@@ -370,7 +366,6 @@ export default async function ReactionDetailPage({ params, searchParams }: PageP
                 />
               </div>
             </Section>
-          ) : null}
 
           {mcsaEntries.length ? (
             <Section id="mechanism" title="M-CSA Catalytic Mechanism Context">
@@ -408,7 +403,7 @@ export default async function ReactionDetailPage({ params, searchParams }: PageP
                 <details className="mt-4 border-t border-border pt-4 dark:border-dark_border" data-source-disclosure="reaction">
                   <summary className="cursor-pointer text-sm font-semibold text-primary">Record details</summary>
                   <dl className="mt-3 grid gap-3 text-sm">
-                    <Meta label="External record ID" value={reaction.reaction_id} />
+                    <Meta label="Record ID" value={reaction.reactenz_reaction_id} />
                   </dl>
                   <Link className="mt-3 inline-block text-sm font-semibold text-primary hover:underline" href="/methodology">Data processing</Link>
                 </details>
@@ -631,17 +626,25 @@ function RelationshipList({
   items: Array<{ href: string; label: string; meta: string }>;
   emptyText: string;
 }) {
-  return (
-    <div className="rounded-2xl border border-border p-5 dark:border-dark_border">
-      <h3 className="mb-4 text-20">{title}</h3>
-      {items.length ? (
-        <div className="grid gap-2">
-          {items.map((item) => (
-            <Link className="flex items-center justify-between gap-4 rounded-xl bg-hero-bg px-4 py-3 transition hover:text-primary dark:bg-dark_b" href={item.href} key={item.label}>
+  function entry(item: (typeof items)[number]) {
+    return (
+      <Link className="flex items-center justify-between gap-4 rounded-xl bg-hero-bg px-4 py-3 transition hover:text-primary dark:bg-dark_b" href={item.href} key={item.label}>
               <span className="font-semibold text-midnight_text dark:text-white">{item.label}</span>
               <span className="text-sm font-semibold text-muted">{item.meta}</span>
             </Link>
-          ))}
+    );
+  }
+  return (
+    <div id={title === "Source organisms" ? "source-organisms" : "chassis-annotations"} className="scroll-mt-24 rounded-2xl border border-border p-5 dark:border-dark_border">
+      <h3 className="mb-4 text-20">{title}</h3>
+      {items.length ? (
+        <div className="grid gap-2">
+          <p className="text-sm text-muted">First {Math.min(12, items.length)} of {items.length.toLocaleString()}</p>
+          {items.slice(0, 12).map(entry)}
+          {items.length > 12 && <details>
+            <summary className="cursor-pointer py-2 font-bold text-primary">Show remaining {(items.length - 12).toLocaleString()}</summary>
+            <div className="grid gap-2">{items.slice(12).map(entry)}</div>
+          </details>}
         </div>
       ) : (
         <p className="text-muted">{emptyText}</p>
@@ -654,10 +657,12 @@ function EnzymeCandidateEvidenceTable({
   candidates,
   reactionId,
   totalAssociated,
+  params,
 }: {
   candidates: RankedPathwayCandidate[];
   reactionId: string;
   totalAssociated: number;
+  params: DetailSearchParams;
 }) {
   const fullListHref = `/enzymes?reactionId=${encodeURIComponent(reactionId)}&sequence=false`;
   if (!candidates.length) {
@@ -669,151 +674,124 @@ function EnzymeCandidateEvidenceTable({
     );
   }
 
-  const compared = candidates.slice(0, 40);
+  const pageSize = 10;
+  const pageKey = "candidatePage";
+  const currentPage = Math.min(detailPage(params, pageKey), Math.ceil(candidates.length / pageSize));
+  const offset = (currentPage - 1) * pageSize;
+  const compared = candidates.slice(offset, offset + pageSize);
 
   return (
-    <div className="grid gap-5">
-      <div className="border-l-2 border-primary bg-primary/5 px-5 py-4">
-        <h3 className="mb-2 text-20">Candidate evidence comparison</h3>
-        <p className="text-sm leading-7 text-muted dark:text-white/60">
-          Compare source organism, annotation richness, kinetics, structure, functional sites, domains, and sequence availability. No combined recommendation or feasibility score is calculated here; chassis annotations remain contextual only.
-        </p>
-        <p className="mt-2 text-sm leading-7 text-muted dark:text-white/60">
-          Showing {compared.length.toLocaleString()} of {totalAssociated.toLocaleString()} associated enzymes.
-          {totalAssociated > compared.length ? (
-            <> Browse the <Link className="font-semibold text-primary hover:underline" href={fullListHref}>full enzyme list</Link> to see the remaining records.</>
-          ) : null}
-        </p>
-      </div>
-
-      <div className="overflow-x-auto rounded-2xl border border-border dark:border-dark_border">
-        <table className="w-full min-w-[1480px] text-left text-sm">
+    <div>
+      <p className="text-sm text-muted">
+        {totalAssociated.toLocaleString()} associated enzymes.{" "}
+        <Link className="font-semibold text-primary hover:underline" href={fullListHref}>View full enzyme list</Link>
+      </p>
+      <DetailPagination
+        path={`/reactions/${encodeURIComponent(reactionId)}`}
+        params={params}
+        pageKey={pageKey}
+        page={currentPage}
+        total={candidates.length}
+        pageSize={pageSize}
+        returned={compared.length}
+        anchor="candidate-comparison"
+        label="candidates in this comparison"
+      />
+      <div className="overflow-x-auto rounded-xl border border-border focus-visible:outline-2 focus-visible:outline-primary dark:border-dark_border"
+        role="region" aria-label="Candidate evidence table" tabIndex={0}>
+        <table className="w-full min-w-[1120px] table-fixed text-left [&_td]:px-2.5 [&_td]:py-2 [&_th]:px-2.5 [&_th]:py-2">
+          <colgroup>
+            {[18, 15, 13, 21, 14, 12, 7].map(width => <col key={width} style={{ width: `${width}%` }} />)}
+          </colgroup>
           <thead className="bg-hero-bg text-muted dark:bg-dark_b">
             <tr>
-              <th className="px-4 py-3">Candidate enzyme</th>
-              <th className="px-4 py-3">Source organism</th>
-              <th className="px-4 py-3">Annotation richness</th>
-              <th className="px-4 py-3">Chassis annotations</th>
-              <th className="px-4 py-3">Kinetics</th>
-              <th className="px-4 py-3">pH / temperature</th>
-              <th className="px-4 py-3">Structure evidence</th>
-              <th className="px-4 py-3">Domain / family</th>
-              <th className="px-4 py-3">Functional sites</th>
-              <th className="px-4 py-3">Sequence</th>
-              <th className="px-4 py-3">Evidence notes</th>
+              <th scope="col">Enzyme</th>
+              <th scope="col">Source organism</th>
+              <th scope="col">Annotation &amp; chassis</th>
+              <th scope="col">Kinetics &amp; conditions</th>
+              <th scope="col">Structure evidence</th>
+              <th scope="col">Domains &amp; sites</th>
+              <th scope="col" title="Protein sequence length">Length</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border dark:divide-dark_border">
-            {compared.map((candidate) => (
-              <tr className="align-top hover:bg-hero-bg/60 dark:hover:bg-dark_b" key={candidate.candidate_id}>
-                <td className="px-4 py-3">
-                  <Link className="font-black text-primary hover:underline" href={`/enzymes/${candidate.reactenz_enzyme_id ?? candidate.biopart_id}`}>
-                    {candidate.reactenz_enzyme_id ?? candidate.biopart_id}
-                  </Link>
-                  <div className="mt-1 max-w-xs text-xs leading-5 text-muted">{candidate.enzyme_name ?? "enzyme name not reported"}</div>
-                  {candidate.gene_name_primary ? <div className="mt-1 text-xs font-semibold text-midnight_text dark:text-white">Gene: {candidate.gene_name_primary}</div> : null}
-                  {candidate.uniprot_accession ? (
-                    <div className="mt-1 text-xs">
-                      <ExternalDbLink db="uniprot" value={candidate.uniprot_accession} />
+            {compared.map(candidate => {
+              const enzymeId = candidate.reactenz_enzyme_id;
+              const chassis = candidate.chassis_labels?.split(",").slice(0, 4).join(", ");
+              const structure = candidate.best_structure_type && candidate.best_structure_id
+                ? `${candidate.best_structure_type}: ${candidate.best_structure_id}` : null;
+              return (
+                <tr className="align-top hover:bg-hero-bg/60 dark:hover:bg-dark_b" key={candidate.candidate_id}>
+                  <td>
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      {enzymeId ? <Link className="font-bold text-primary hover:underline" href={`/enzymes/${enzymeId}`}>{enzymeId}</Link> : <DataStatus status="not_mapped" />}
+                      {candidate.uniprot_accession ? <ExternalDbLink db="uniprot" value={candidate.uniprot_accession} /> : null}
                     </div>
-                  ) : null}
-                </td>
-                <td className="px-4 py-3">
-                  <div className="max-w-xs font-semibold text-midnight_text dark:text-white">{candidate.organism ?? "not reported"}</div>
-                  {candidate.taxonomy_id ? (
-                    <div className="mt-1 text-xs text-muted">
-                      Taxonomy: <ExternalDbLink db="ncbi_taxonomy" value={candidate.taxonomy_id} />
+                    <div className="line-clamp-2 text-xs text-muted" title={candidate.enzyme_name ?? undefined}>
+                      {candidate.enzyme_name ?? "Name not reported"}
                     </div>
-                  ) : null}
-                </td>
-                <td className="px-4 py-3">
-                  <div className="font-black text-midnight_text dark:text-white">{candidate.enzyme_evidence_score}/100</div>
-                  <div className="mt-1 max-w-xs text-xs leading-5 text-muted">Metadata and linked-evidence coverage; not biological confidence.</div>
-                </td>
-                <td className="px-4 py-3">
-                  <div className="font-black text-midnight_text dark:text-white">{candidate.chassis_count} annotations</div>
-                  <div className="mt-1 max-w-xs text-xs leading-5 text-muted">
-                    {candidate.chassis_labels?.split(",").slice(0, 4).join(", ") ?? "no chassis annotation"}
-                  </div>
-                </td>
-                <td className="px-4 py-3">
-                  <div className="font-black text-midnight_text dark:text-white">{candidate.kinetic_record_count} records</div>
-                  <div className="mt-1 text-xs leading-5 text-muted">
-                    Km {candidate.km_count}; kcat {candidate.kcat_count}; kcat/Km {candidate.kcat_km_count}; Vmax {candidate.vmax_count}
-                  </div>
-                  {candidate.kinetic_subjects ? <div className="mt-1 max-w-xs truncate text-xs text-muted" title={candidate.kinetic_subjects}>{candidate.kinetic_subjects}</div> : null}
-                </td>
-                <td className="px-4 py-3">
-                  <MetricLine label="pH" value={compactList(candidate.optimum_ph_values)} />
-                  <MetricLine label="Temp" value={compactList(candidate.optimum_temperature_values, " C")} />
-                </td>
-                <td className="px-4 py-3">
-                  <div className="font-black text-midnight_text dark:text-white">{candidate.structure_confidence_score}/100</div>
-                  <Badge tone={confidenceTone(candidate.structure_confidence_score)}>{candidate.structure_confidence_tier ?? "no structure"}</Badge>
-                  <div className="mt-1 text-xs text-muted">
-                    {candidate.best_structure_type && candidate.best_structure_id ? `${candidate.best_structure_type}: ${candidate.best_structure_id}` : "no mapped structure"}
-                  </div>
-                  <div className="mt-1 text-xs text-muted">{candidate.catalytic_site_support_level ?? "site support not reported"}</div>
-                </td>
-                <td className="px-4 py-3">
-                  <div className="font-semibold text-midnight_text dark:text-white">InterPro {candidate.interpro_count}</div>
-                  <div className="mt-1 text-xs text-muted">Pfam {candidate.pfam_count}</div>
-                </td>
-                <td className="px-4 py-3">
-                  <div className="font-semibold text-midnight_text dark:text-white">Active {candidate.active_site_count}</div>
-                  <div className="mt-1 text-xs text-muted">Binding {candidate.binding_site_count}; conserved {candidate.conserved_site_count}</div>
-                </td>
-                <td className="px-4 py-3">
-                  {candidate.has_sequence ? (
-                    <>
-                      <div className="font-black text-midnight_text dark:text-white">{candidate.sequence_length ?? 0} aa</div>
-                      <div className="mt-1 text-xs text-muted">{sequenceDecision(candidate.sequence_length)}</div>
-                    </>
-                  ) : (
-                    <DataStatus status="sequence_not_available" />
-                  )}
-                </td>
-                <td className="px-4 py-3">
-                  <ul className="grid gap-1 text-xs leading-5 text-muted">
-                    {candidateEvidenceNotes(candidate).map((note) => (
-                      <li key={note}>{note}</li>
-                    ))}
-                  </ul>
-                </td>
-              </tr>
-            ))}
+                    {candidate.gene_name_primary ? <div className="text-xs text-muted">Gene {candidate.gene_name_primary}</div> : null}
+                  </td>
+                  <td>
+                    <div className="line-clamp-2 font-semibold" title={candidate.organism ?? undefined}>{candidate.organism ?? "Not reported"}</div>
+                    {candidate.taxonomy_id ? <div className="text-xs text-muted">Taxon <ExternalDbLink db="ncbi_taxonomy" value={candidate.taxonomy_id} /></div> : null}
+                  </td>
+                  <td>
+                    <strong>{candidate.enzyme_evidence_score}/100</strong>
+                    <div className="text-xs text-muted">Chassis {candidate.chassis_count}</div>
+                    {chassis ? <div className="line-clamp-2 text-xs text-muted" title={chassis}>{chassis}</div> : null}
+                  </td>
+                  <td>
+                    <strong>{candidate.kinetic_record_count} {candidate.kinetic_record_count === 1 ? "record" : "records"}</strong>
+                    {candidate.kinetic_record_count ? (
+                      <div className="text-xs text-muted">Km {candidate.km_count} · kcat {candidate.kcat_count} · kcat/Km {candidate.kcat_km_count} · Vmax {candidate.vmax_count}</div>
+                    ) : null}
+                    <div className="text-xs text-muted">pH {compactList(candidate.optimum_ph_values)} · Temp {compactList(candidate.optimum_temperature_values, " °C")}</div>
+                    {candidate.kinetic_subjects ? <div className="truncate text-xs text-muted" title={candidate.kinetic_subjects}>{candidate.kinetic_subjects}</div> : null}
+                  </td>
+                  <td>
+                    <div className="flex flex-wrap items-center gap-x-2">
+                      <strong>{candidate.structure_confidence_score}/100</strong>
+                      <Badge tone={confidenceTone(candidate.structure_confidence_score)}>{candidate.structure_confidence_tier ?? "No structure"}</Badge>
+                    </div>
+                    {structure ? <div className="truncate text-xs text-muted" title={structure}>{structure}</div> : null}
+                    {candidate.catalytic_site_support_level ? (
+                      <div className="line-clamp-2 text-xs text-muted" title={candidate.catalytic_site_support_level}>
+                        {candidate.catalytic_site_support_level.replaceAll("_", " ")}
+                      </div>
+                    ) : null}
+                  </td>
+                  <td className="text-xs">
+                    <div>InterPro {candidate.interpro_count} · Pfam {candidate.pfam_count}</div>
+                    <div className="text-muted">Active {candidate.active_site_count} · Binding {candidate.binding_site_count} · Conserved {candidate.conserved_site_count}</div>
+                  </td>
+                  <td>
+                    {candidate.has_sequence && candidate.sequence_length
+                      ? <strong className="whitespace-nowrap" title={sequenceDecision(candidate.sequence_length)}>{candidate.sequence_length} aa</strong>
+                      : candidate.has_sequence ? <span className="text-xs text-muted">Length unreported</span> : <span className="text-xs text-muted">Unavailable</span>}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
-
-      <div className="text-xs leading-6 text-muted dark:text-white/60">
-        Rows follow the model-ready dataset&apos;s evidence-coverage ordering. Inspect the enzyme detail page and original literature before experimental design; no row is a host recommendation or experimental feasibility conclusion.
-      </div>
+      <p className="mt-3 text-xs leading-5 text-muted">
+        Rows follow the model-ready dataset&apos;s evidence-coverage ordering. Annotation coverage summarizes metadata and linked evidence. Chassis annotations provide source context. Inspect the enzyme record and original literature for the evidence behind each row.
+      </p>
     </div>
   );
 }
 
-function candidateEvidenceNotes(candidate: RankedPathwayCandidate): string[] {
-  const notes = [];
-  if (candidate.kinetic_record_count > 0) notes.push(`${candidate.kinetic_record_count} kinetic records available`);
-  if (candidate.chassis_count > 0) notes.push(`${candidate.chassis_count} chassis annotations`);
-  if (candidate.structure_confidence_score >= 70) notes.push("high structure confidence");
-  if (candidate.active_site_count + candidate.binding_site_count + candidate.conserved_site_count > 0) notes.push("functional-site annotation present");
-  if (candidate.interpro_count || candidate.pfam_count) notes.push("family/domain annotation present");
-  if (candidate.sequence_length && candidate.sequence_length > 1500) notes.push("sequence length exceeds 1,500 aa");
-  if (!notes.length) notes.push("limited evidence coverage");
-  return notes.slice(0, 5);
-}
-
 function compactList(value: string | null | undefined, suffix = ""): string {
-  if (!value) return "not reported";
+  if (!value) return "—";
   return value
     .split(/[;,|]/)
     .map((item) => item.trim())
     .filter(Boolean)
     .slice(0, 4)
     .map((item) => `${item}${suffix}`)
-    .join(", ") || "not reported";
+    .join(", ") || "—";
 }
 
 function sequenceDecision(length: number | null): string {
@@ -821,15 +799,6 @@ function sequenceDecision(length: number | null): string {
   if (length > 1500) return "very long protein";
   if (length < 80) return "very short protein";
   return "sequence available";
-}
-
-function MetricLine({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="mb-1">
-      <span className="text-xs font-black uppercase tracking-[0.12em] text-muted">{label}: </span>
-      <span className="font-semibold text-midnight_text dark:text-white">{value}</span>
-    </div>
-  );
 }
 
 function RetrosynthesisRulePanel({ matches }: { matches: RetrosynthesisRuleMatch[] }) {
@@ -930,12 +899,12 @@ function CompoundSide({ title, compounds }: { title: string; compounds: Compound
             <div key={`${compound.compound_id}-${compound.side}-${compound.position_index}`} className="rounded-2xl border border-border bg-white p-3 dark:border-dark_border dark:bg-darkmode">
               <div className="mb-2 flex h-28 items-center justify-center rounded-xl bg-hero-bg p-2 dark:bg-white">
                 {url ? (
-                  <Image src={url} alt={compound.compound_name ?? compound.compound_id} width={360} height={160} className={compoundImageClass(compound)} />
+                  <Image src={url} alt={chemicalText(compound.compound_name ?? compound.compound_id)} width={360} height={160} className={compoundImageClass(compound)} />
                 ) : (
                   <div className="text-sm text-muted"><DataStatus status="structure_not_available" /></div>
                 )}
               </div>
-              <div className="text-sm font-bold leading-5 text-midnight_text dark:text-white">{compound.compound_name ?? compound.compound_id}</div>
+              <div className="text-sm font-bold leading-5 text-midnight_text dark:text-white">{chemicalText(compound.compound_name ?? compound.compound_id)}</div>
               <details className="group mt-2">
                 <summary className="cursor-pointer list-none text-[11px] font-black text-primary">Identifiers</summary>
                 <dl className="mt-1.5 grid gap-1 text-[11px] leading-4 text-muted">
@@ -973,37 +942,77 @@ function compoundImageClass(compound: CompoundParticipant) {
 function KineticTable({ kinetics, checksByKineticId }: { kinetics: KineticRow[]; checksByKineticId: Map<string, KineticExternalCheckRow[]> }) {
   if (!kinetics.length) return <p className="text-muted">No resolved kinetic parameters in the release layer.</p>;
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border dark:border-dark_border">
-      <table className="w-full min-w-[1240px] text-left text-sm">
+    <div className="overflow-x-auto rounded-xl border border-border focus-visible:outline-2 focus-visible:outline-primary dark:border-dark_border"
+      role="region" aria-label="Kinetic parameters table" tabIndex={0}>
+      <table className="w-full min-w-[680px] table-fixed text-left [&_td]:px-2.5 [&_td]:py-2 [&_th]:px-2.5 [&_th]:py-2">
+        <colgroup>
+          {[15, 17, 29, 12, 27].map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}
+        </colgroup>
         <thead className="bg-hero-bg text-muted dark:bg-dark_b">
           <tr>
-            <th className="px-4 py-3">Parameter</th>
-            <th className="px-4 py-3">Value</th>
-            <th className="px-4 py-3">Subject</th>
-            <th className="px-4 py-3">Condition</th>
-            <th className="px-4 py-3">Enzyme</th>
-            <th className="px-4 py-3">Assignment</th>
-            <th className="px-4 py-3">External validation</th>
-            <th className="px-4 py-3">Evidence</th>
+            <th scope="col">Parameter</th>
+            <th scope="col">Value</th>
+            <th scope="col">Subject &amp; conditions</th>
+            <th scope="col">Enzyme</th>
+            <th scope="col">Evidence</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border dark:divide-dark_border">
-          {kinetics.map((item, index) => (
-            <tr data-kinetic-id={item.kinetic_id} key={item.kinetic_id || `${item.parameter_type}-${item.value_text ?? item.value_numeric}-${index}`} className="align-top">
-              <td className="px-4 py-3 font-semibold">{formatKineticParameterType(item.parameter_type)}</td>
-              <td className="px-4 py-3">{item.value_text ?? item.value_numeric ?? <DataStatus status="not_reported" />} {item.unit ?? ""}</td>
-              <td className="px-4 py-3">{item.subject_name ?? <DataStatus status="not_reported" />}</td>
-              <td className="px-4 py-3">{formatExperimentalConditions(item.condition_text) ?? <DataStatus status="not_reported" />}</td>
-              <td className="px-4 py-3">{item.reactenz_enzyme_id ?? item.biopart_id ?? <DataStatus status="not_mapped" />}</td>
-              <td className="px-4 py-3">{item.reaction_assignment_status ?? <DataStatus status="unresolved" />}</td>
-              <td className="px-4 py-3"><KineticExternalCheck checks={checksByKineticId.get(item.kinetic_id)} /></td>
-              <td className="px-4 py-3"><PmidBadges pmids={parseJsonArray(item.pmids_json)} /></td>
-            </tr>
-          ))}
+          {kinetics.map((item, index) => {
+            const conditions = formatExperimentalConditions(item.condition_text);
+            const checks = checksByKineticId.get(item.kinetic_id);
+            return (
+              <tr data-kinetic-id={item.kinetic_id} key={item.kinetic_id || `${item.parameter_type}-${item.value_text ?? item.value_numeric}-${index}`} className="align-top [&_td]:break-words">
+                <td className="font-semibold">{formatKineticParameterType(item.parameter_type)}</td>
+                <td>{formatReactionKineticValue(item) ?? <DataStatus status="not_reported" />}</td>
+                <td>
+                  {item.subject_name}
+                  {conditions ? <div className="text-xs leading-5 text-muted">{conditions}</div> : null}
+                  {!item.subject_name && !conditions ? <DataStatus status="not_reported" /> : null}
+                </td>
+                <td>
+                  {item.reactenz_enzyme_id ? (
+                    <Link className="font-semibold text-primary hover:underline" href={`/enzymes/${item.reactenz_enzyme_id}`}>
+                      {item.reactenz_enzyme_id}
+                    </Link>
+                  ) : <DataStatus status="not_mapped" />}
+                </td>
+                <td>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <PmidBadges pmids={parseJsonArray(item.pmids_json)} compact />
+                    <details className="ml-auto max-w-full text-xs leading-5 open:basis-full">
+                      <summary className="ml-auto w-fit cursor-pointer font-semibold text-primary">Record details</summary>
+                      <div className="mt-2 space-y-2">
+                        <KineticContext item={item} />
+                        {checks?.length ? <KineticExternalCheck checks={checks} /> : null}
+                      </div>
+                    </details>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
   );
+}
+
+function formatReactionKineticValue(item: KineticRow) {
+  const reported = item.value_text?.trim();
+  const unit = item.unit?.trim();
+  const numeric = item.value_numeric;
+  const numericWithUnit = numeric == null ? null : unit ? `${numeric} ${unit}` : String(numeric);
+  if (!reported) return numericWithUnit;
+
+  // Keep source qualifiers and ranges. Only remove a subject repeated exactly in its own column.
+  if (item.subject_name && numericWithUnit && reported === `${numericWithUnit} for ${item.subject_name}`) {
+    return numericWithUnit;
+  }
+  if (!unit || reported.endsWith(` ${unit}`) || (numericWithUnit && reported.startsWith(`${numericWithUnit} `))) {
+    return reported;
+  }
+  return `${reported} ${unit}`;
 }
 
 function EvidenceTable({ evidences, checksByEvidenceId }: { evidences: AttributeEvidenceRow[]; checksByEvidenceId: Map<string, AttributeExternalCheckRow[]> }) {
@@ -1012,41 +1021,57 @@ function EvidenceTable({ evidences, checksByEvidenceId }: { evidences: Attribute
   }
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border dark:border-dark_border">
-      <table className="w-full min-w-[980px] text-left text-sm">
-        <thead className="bg-hero-bg text-muted dark:bg-dark_b">
-          <tr>
-            <th className="px-4 py-3">Attribute</th>
-            <th className="px-4 py-3">Value</th>
-            <th className="px-4 py-3">Linked enzyme</th>
-            <th className="px-4 py-3">External validation</th>
-            <th className="px-4 py-3">PMID evidence</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border dark:divide-dark_border">
-          {evidences.map((item) => (
-            <tr key={item.attribute_evidence_id} className="align-top">
-              <td className="px-4 py-3 font-semibold">{formatAttributeName(item.attribute_name)}</td>
-              <td className="px-4 py-3">
-                {presentAttributeValue(item.value_text) ?? item.value_numeric ?? <DataStatus status="not_reported" />} {item.unit ?? ""} {item.external_url ? <a className="ml-2 font-semibold text-primary hover:underline" href={item.external_url} target="_blank" rel="noreferrer">External record</a> : null}
-              </td>
-              <td className="px-4 py-3">
-                {item.related_reactenz_id ? (
-                  <Link className="font-semibold text-primary hover:underline" href={`/enzymes/${item.related_reactenz_id}`}>
-                    {item.related_reactenz_id}
-                  </Link>
-                ) : (
-                  <DataStatus status="not_mapped" />
-                )}
-                {item.related_name ? <div className="mt-1 text-xs text-muted">{item.related_name}</div> : null}
-              </td>
-              <td className="px-4 py-3"><AttributeExternalCheck checks={checksByEvidenceId.get(item.attribute_evidence_id)} /></td>
-              <td className="px-4 py-3"><PmidBadges pmids={parseJsonArray(item.pmids_json)} /></td>
+    <details className="border-y border-border dark:border-dark_border">
+      <summary className="cursor-pointer py-3 text-sm font-semibold text-primary">
+        Field-level evidence <span className="ml-1 text-xs font-medium text-muted">· {evidences.length.toLocaleString()} {evidences.length === 1 ? "record" : "records"}</span>
+      </summary>
+      <div className="mb-3 overflow-x-auto rounded-xl border border-border focus-visible:outline-2 focus-visible:outline-primary dark:border-dark_border"
+        role="region" aria-label="Field-level evidence table" tabIndex={0}>
+        <table className="w-full min-w-[640px] table-fixed text-left [&_td]:px-2.5 [&_td]:py-2 [&_th]:px-2.5 [&_th]:py-2">
+          <colgroup>
+            {[18, 32, 16, 34].map(width => <col key={width} style={{ width: `${width}%` }} />)}
+          </colgroup>
+          <thead className="bg-hero-bg text-muted dark:bg-dark_b">
+            <tr>
+              <th scope="col">Attribute</th>
+              <th scope="col">Value</th>
+              <th scope="col">Linked enzyme</th>
+              <th scope="col">PMID evidence</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody className="divide-y divide-border dark:divide-dark_border">
+            {evidences.map((item) => {
+              const checks = checksByEvidenceId.get(item.attribute_evidence_id);
+              return (
+                <tr key={item.attribute_evidence_id} className="align-top [&_td]:break-words">
+                  <td className="font-semibold">{formatAttributeName(item.attribute_name)}</td>
+                  <td>{presentAttributeValue(item.value_text) ?? item.value_numeric ?? <DataStatus status="not_reported" />} {item.unit ?? ""}</td>
+                  <td>
+                    {item.related_reactenz_id ? (
+                      <Link className="font-semibold text-primary hover:underline" href={`/enzymes/${item.related_reactenz_id}`} title={item.related_name ?? undefined}>
+                        {item.related_reactenz_id}
+                      </Link>
+                    ) : item.related_name || <DataStatus status="not_mapped" />}
+                  </td>
+                  <td>
+                    <PmidBadges pmids={parseJsonArray(item.pmids_json)} compact />
+                    {checks?.length || item.external_url ? (
+                      <details className="mt-1 text-xs leading-5">
+                        <summary className="cursor-pointer font-semibold text-primary">External details</summary>
+                        <div className="mt-2 space-y-2">
+                          {item.external_url ? <a className="font-semibold text-primary hover:underline" href={item.external_url} target="_blank" rel="noreferrer">External record</a> : null}
+                          {checks?.length ? <AttributeExternalCheck checks={checks} compact /> : null}
+                        </div>
+                      </details>
+                    ) : null}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </details>
   );
 }
 
@@ -1069,10 +1094,10 @@ function ReferenceList({ references }: { references: ReferenceRow[] }) {
   );
 }
 
-function PmidBadges({ pmids }: { pmids: string[] }) {
+function PmidBadges({ pmids, compact = false }: { pmids: string[]; compact?: boolean }) {
   if (!pmids.length) return <DataStatus status="not_reported" />;
   return (
-    <span className="inline-flex flex-wrap gap-2">
+    <span className={`inline-flex flex-wrap ${compact ? "gap-1" : "gap-2"}`}>
       {pmids.map((pmid) => (
         <a key={pmid} className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-black text-primary hover:bg-primary hover:text-white" href={`https://pubmed.ncbi.nlm.nih.gov/${pmid}`} target="_blank" rel="noreferrer">
           PMID:{pmid}

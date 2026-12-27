@@ -1,3 +1,9 @@
+import { publicRecordValues } from "@/lib/publicRecordValues";
+import { publicProteinAccession } from "@/lib/publicProteinAccession";
+import RejectedStructureMappings from "@/components/ReactEnz/RejectedStructureMappings";
+import EnzymeAnnotationPanel from "@/components/ReactEnz/EnzymeAnnotationPanel";
+import { getEnzymeAnnotationPage } from "@/lib/enzymeAnnotations";
+import KineticContext from "@/components/ReactEnz/KineticContext";
 import ReportedExperimentalObservations from "@/components/ReactEnz/ReportedExperimentalObservations";
 import { formatExperimentalConditions } from "@/lib/experimentalConditions";
 import { presentAttributeValue } from "@/lib/dataPresentation";
@@ -15,18 +21,22 @@ import KineticExternalCheck, { buildKineticCheckMap } from "@/components/ReactEn
 import McsaMechanismPanel from "@/components/ReactEnz/McsaMechanismPanel";
 import SpecificReactionEvidence from "@/components/ReactEnz/SpecificReactionEvidence";
 import ExperimentalExpressionEvidence from "@/components/ReactEnz/ExperimentalExpressionEvidence";
-import { getEnzymeEvidenceBundle } from "@/lib/evidence-release";
+import { getDetailEvidenceBundle } from "@/lib/evidence-release";
+import { detailPage, detailValue, detailHref } from "@/lib/detailListParams";
+import DetailPagination, { PreservedDetailFilters } from "@/components/ReactEnz/DetailPagination";
 import { getExpressionEvidenceForEnzyme } from "@/lib/expressionEvidence";
-import ReactionTable from "@/components/ReactEnz/ReactionTable";
+import AssociatedReactionTable from "@/components/ReactEnz/AssociatedReactionTable";
 import StructureViewer from "@/components/ReactEnz/StructureViewer";
 import {
   getEnzyme,
   getAlphaFoldMappings,
+  getRejectedAlphaFoldMappings,
   getEnzymeAttributeEvidences,
   getEnzymeAttributeExternalChecks,
   getEnzymeChassis,
   getEnzymeKineticExternalChecks,
   getEnzymeKinetics,
+  getKineticCounts,
   formatKineticParameterType,
   getEnzymeMcsaCompounds,
   getEnzymeMcsaEntries,
@@ -38,6 +48,7 @@ import {
   getEnzymeProteinDomains,
   getEnzymeProteinFeatures,
   getEnzymeReactions,
+  getEnzymeReactionPage,
   getEnzymeReferences,
   getEnzymeStructureConfidence,
   getEnzymeXrefs,
@@ -61,6 +72,7 @@ export const revalidate = 60;
 
 type PageProps = {
   params: Promise<{ biopartId: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -75,36 +87,51 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function EnzymeDetailPage({ params }: PageProps) {
+export default async function EnzymeDetailPage({ params, searchParams }: PageProps) {
   const { biopartId } = await params;
   const enzyme = getEnzyme(biopartId);
   if (!enzyme) notFound();
 
-  const reactions = getEnzymeReactions(enzyme.biopart_id, 80);
-  const pdb = getPdbMappings(enzyme.biopart_id);
-  const alphafold = getAlphaFoldMappings(enzyme.biopart_id);
-  const structureConfidence = getEnzymeStructureConfidence(enzyme.biopart_id);
-  const chassis = getEnzymeChassis(enzyme.biopart_id);
-  const kinetics = getEnzymeKinetics(enzyme.biopart_id, 200);
-  const kineticExternalChecks = getEnzymeKineticExternalChecks(enzyme.biopart_id, 100);
+  const filters = await searchParams ?? {};
+  const detailPath = `/enzymes/${encodeURIComponent(enzyme.reactenz_enzyme_id)}`;
+  const reactionQuery = detailValue(filters, "reactionQ");
+  const associatedPage = publicRecordValues(getEnzymeReactionPage(enzyme.biopart_id, { limit: 25, page: detailPage(filters, "reactionPage"), q: reactionQuery }));
+  const reactions = associatedPage.rows;
+  const shortcutPage = publicRecordValues(getEnzymeReactionPage(enzyme.biopart_id, { limit: 8 }));
+  const enzymeAnnotations = publicRecordValues(getEnzymeAnnotationPage(enzyme.biopart_id));
+  const pdb = publicRecordValues(getPdbMappings(enzyme.biopart_id));
+  const alphafold = publicRecordValues(getAlphaFoldMappings(enzyme.biopart_id));
+  const rejectedAlphaFold = publicRecordValues(getRejectedAlphaFoldMappings(enzyme.biopart_id));
+  const structureConfidence = publicRecordValues(getEnzymeStructureConfidence(enzyme.biopart_id));
+  const chassis = publicRecordValues(getEnzymeChassis(enzyme.biopart_id));
+  const kineticCounts = getKineticCounts("enzyme", enzyme.biopart_id);
+  const requestedPage = Number(Array.isArray(filters.kineticsPage) ? filters.kineticsPage[0] : filters.kineticsPage);
+  const kineticPageSize = 50;
+  const kineticPages = Math.max(1, Math.ceil(kineticCounts.parameter_records / kineticPageSize));
+  const kineticPage = Math.min(kineticPages, Math.max(1, Number.isSafeInteger(requestedPage) ? requestedPage : 1));
+  const kineticOffset = (kineticPage - 1) * kineticPageSize;
+  const allKinetics = getEnzymeKinetics(enzyme.biopart_id, 250000);
+  const kinetics = publicRecordValues(allKinetics.slice(kineticOffset, kineticOffset + kineticPageSize));
+  const kineticPageHref = (page: number) => detailHref(detailPath, filters, { kineticsPage: page }, "kinetics");
+  const kineticExternalChecks = publicRecordValues(getEnzymeKineticExternalChecks(enzyme.biopart_id, 100));
   const kineticExternalCheckMap = buildKineticCheckMap(kineticExternalChecks);
-  const reactionEvidence = getEnzymeEvidenceBundle(enzyme.reactenz_enzyme_id, { limit: 30, pairLimit: 80 });
-  const experimentalExpression = getExpressionEvidenceForEnzyme(enzyme.biopart_id, enzyme.reactenz_enzyme_id, 12);
-  const xrefs = getEnzymeXrefs(enzyme.biopart_id);
-  const references = getEnzymeReferences(enzyme.biopart_id, 100);
-  const attributeEvidences = getEnzymeAttributeEvidences(enzyme.biopart_id, 80);
-  const attributeExternalChecks = getEnzymeAttributeExternalChecks(enzyme.biopart_id, 100);
+  const reactionEvidence = publicRecordValues(getDetailEvidenceBundle("enzyme", enzyme.reactenz_enzyme_id, filters));
+  const experimentalExpression = publicRecordValues(getExpressionEvidenceForEnzyme(enzyme.biopart_id, enzyme.reactenz_enzyme_id, 12));
+  const xrefs = publicRecordValues(getEnzymeXrefs(enzyme.biopart_id));
+  const references = publicRecordValues(getEnzymeReferences(enzyme.biopart_id, 100));
+  const attributeEvidences = publicRecordValues(getEnzymeAttributeEvidences(enzyme.biopart_id, 80));
+  const attributeExternalChecks = publicRecordValues(getEnzymeAttributeExternalChecks(enzyme.biopart_id, 100));
   const attributeExternalCheckMap = buildAttributeCheckMap(attributeExternalChecks);
-  const proteinAnnotation = getEnzymeProteinAnnotation(enzyme.biopart_id);
-  const proteinDomains = getEnzymeProteinDomains(enzyme.biopart_id, 80);
-  const proteinFeatures = getEnzymeProteinFeatures(enzyme.biopart_id, 80);
-  const sequenceFamilies = getEnzymeClusterMemberships(enzyme.biopart_id, true);
-  const mcsaEntries = getEnzymeMcsaEntries(enzyme.biopart_id, 12);
-  const mcsaResidues = getEnzymeMcsaResidues(enzyme.biopart_id, 160);
-  const mcsaMechanisms = getEnzymeMcsaMechanisms(enzyme.biopart_id, 20);
-  const mcsaSteps = getEnzymeMcsaMechanismSteps(enzyme.biopart_id, 180);
-  const mcsaCompounds = getEnzymeMcsaCompounds(enzyme.biopart_id, 120);
-  const mcsaReferences = getEnzymeMcsaReferences(enzyme.biopart_id, 160);
+  const proteinAnnotation = publicRecordValues(getEnzymeProteinAnnotation(enzyme.biopart_id));
+  const proteinDomains = publicRecordValues(getEnzymeProteinDomains(enzyme.biopart_id, 80));
+  const proteinFeatures = publicRecordValues(getEnzymeProteinFeatures(enzyme.biopart_id, 80));
+  const sequenceFamilies = publicRecordValues(getEnzymeClusterMemberships(enzyme.biopart_id, true));
+  const mcsaEntries = publicRecordValues(getEnzymeMcsaEntries(enzyme.biopart_id, 12));
+  const mcsaResidues = publicRecordValues(getEnzymeMcsaResidues(enzyme.biopart_id, 160));
+  const mcsaMechanisms = publicRecordValues(getEnzymeMcsaMechanisms(enzyme.biopart_id, 20));
+  const mcsaSteps = publicRecordValues(getEnzymeMcsaMechanismSteps(enzyme.biopart_id, 180));
+  const mcsaCompounds = publicRecordValues(getEnzymeMcsaCompounds(enzyme.biopart_id, 120));
+  const mcsaReferences = publicRecordValues(getEnzymeMcsaReferences(enzyme.biopart_id, 160));
   const lineage = enzyme.lineage?.split(";").map((item) => item.trim()).filter(Boolean) ?? [];
   const richnessScore = Number(enzyme.evidence_score ?? 0);
   const richnessTier = storedRichnessTier(enzyme.evidence_tier, richnessScore);
@@ -113,9 +140,9 @@ export default async function EnzymeDetailPage({ params }: PageProps) {
     attributeEvidences,
     chassisCount: chassis.length,
     hasSequence: Boolean(enzyme.has_sequence),
-    kinetics,
-    pdbCount: pdb.length,
-    reactionCount: reactions.length,
+    kinetics: allKinetics,
+    pdbCount: new Set(pdb.map(item => item.pdb_id)).size,
+    reactionCount: enzyme.reaction_count ?? reactions.length,
     references,
     xrefs,
     storedScore: richnessScore,
@@ -133,6 +160,7 @@ export default async function EnzymeDetailPage({ params }: PageProps) {
     { id: "overview", label: "Overview" },
     { id: "function", label: "Associated reactions" },
     { id: "sequence", label: "Sequence" },
+    ...(enzymeAnnotations.total ? [{ id: "enzyme-annotations", label: "DNA & enzyme annotations" }] : []),
     { id: "structure", label: "Structure" },
     ...(hasProteinAnnotation ? [{ id: "protein-annotation", label: "Protein annotation" }] : []),
     ...(kinetics.length ? [{ id: "kinetics", label: "Kinetics" }] : []),
@@ -158,9 +186,9 @@ export default async function EnzymeDetailPage({ params }: PageProps) {
                 <Badge tone="blue">{enzyme.reaction_count} reactions</Badge>
                 <Badge tone={enzyme.pdb_count ? "green" : "slate"}>{enzyme.pdb_count ?? 0} PDB</Badge>
                 <Badge tone={alphafold.length ? "blue" : "slate"}>{alphafold.length} AlphaFold</Badge>
-                <Badge tone={structureConfidence?.has_high_confidence_structure ? "green" : "slate"}>{structureConfidence?.structure_confidence_score ?? 0} structure</Badge>
-                <Badge tone={structureConfidence && structureConfidence.catalytic_site_support_level !== "none" ? "green" : "slate"}>{structureConfidence?.catalytic_site_support_level ?? "no site support"}</Badge>
-                <Badge tone={enzyme.kinetic_count ? "blue" : "slate"}>{enzyme.kinetic_count ?? 0} kinetic records</Badge>
+                <Badge tone={structureConfidence?.has_high_confidence_structure ? "green" : "slate"}>Structure confidence {structureConfidence?.structure_confidence_score == null ? "unavailable" : `${structureConfidence.structure_confidence_score}/100`}</Badge>
+                <Badge tone={structureConfidence && structureConfidence.catalytic_site_support_level !== "none" ? "green" : "slate"}>Catalytic-site support: {structureConfidence?.catalytic_site_support_level ?? "unavailable"}</Badge>
+                <Badge tone={enzyme.kinetic_count ? "blue" : "slate"}>{kineticCounts.parameter_records.toLocaleString()} kinetic parameter records</Badge>
                 <Badge tone={proteinAnnotation?.interpro_count ? "green" : "slate"}>{proteinAnnotation?.interpro_count ?? 0} InterPro</Badge>
                 <Badge tone={confidenceTone(richnessScore)}>{annotationCoverageLabel(richnessTier)} · {richnessScore}/100</Badge>
               </div>
@@ -182,8 +210,7 @@ export default async function EnzymeDetailPage({ params }: PageProps) {
               </details>
             ) : null}
             <dl className="mt-7 grid gap-x-8 gap-y-4 text-sm md:grid-cols-2 xl:grid-cols-4">
-              <Meta label="Internal source ID" value={enzyme.biopart_id} />
-              <Meta label="Protein ID" value={enzyme.protein_id} status="not_mapped" />
+              <Meta label="Protein ID" value={publicProteinAccession(enzyme.protein_id)} status="not_mapped" />
               <Meta label="UniProt accession" value={<ExternalDbLink db="uniprot" value={enzyme.uniprot_accession} url={enzyme.uniprot_url} />} />
               <Meta label="UniProt entry" value={enzyme.uniprot_entry_name} status="not_mapped" />
               <Meta label="UniProt mapping" value={enzyme.uniprot_mapping_method} status="not_mapped" />
@@ -197,7 +224,7 @@ export default async function EnzymeDetailPage({ params }: PageProps) {
               <ConnectionCard
                 href="#function"
                 label="Associated reactions"
-                value={reactions.length}
+                value={enzyme.reaction_count ?? reactions.length}
               />
               <ConnectionCard
                 href={sourceOrganismHref}
@@ -212,22 +239,20 @@ export default async function EnzymeDetailPage({ params }: PageProps) {
               <ConnectionCard
                 href="#structure"
                 label="Structure links"
-                value={(pdb.length + alphafold.length).toLocaleString()}
+                value={(new Set(pdb.map(item => item.pdb_id)).size + new Set(alphafold.map(item => item.model_entity_id ?? item.uniprot_accession)).size).toLocaleString()}
               />
             </div>
           </section>
 
           <Section id="function" title="Associated Reactions">
             <div className="mb-4 text-sm leading-7 text-muted">
-              This enzyme is associated with {(enzyme.reaction_count ?? reactions.length).toLocaleString()} reaction records in the current release view.
-              Showing {reactions.length.toLocaleString()}
-              {(enzyme.reaction_count ?? 0) > reactions.length ? " here." : "."}
+              This enzyme is associated with {shortcutPage.total.toLocaleString()} reaction records in the current release view.{" "}
               Host context is assessed for a specific reaction and model release, not for an enzyme record alone. No enzyme–host compatibility score is calculated here.
             </div>
-            {reactions.length ? (
+            {shortcutPage.rows.length ? (
               <p className="mb-4 text-sm text-muted">
-                Open host context on a reaction:{" "}
-                {reactions.slice(0, 8).map((reaction, index) => (
+                Host-context shortcuts (first {shortcutPage.rows.length} of {shortcutPage.total} associated reactions):{" "}
+                {shortcutPage.rows.map((reaction, index) => (
                   <span key={reaction.reactenz_reaction_id}>
                     {index ? ", " : ""}
                     <Link className="font-semibold text-primary hover:underline" href={`/reactions/${encodeURIComponent(reaction.reactenz_reaction_id)}#host-context`}>
@@ -235,28 +260,42 @@ export default async function EnzymeDetailPage({ params }: PageProps) {
                     </Link>
                   </span>
                 ))}
-                {reactions.length > 8 ? "…" : null}
+                {shortcutPage.total > 8 ? "… Browse the full associated-reaction table below." : null}
               </p>
             ) : (
               <p className="mb-4 text-sm text-muted">No associated reaction is available in this release view; this is not a host-compatibility result.</p>
             )}
-            <ReactionTable reactions={reactions} tableId="enzyme-reactions-table" />
+            <form action={`${detailPath}#function`} method="get" className="mb-4 grid items-end gap-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto]">
+              <PreservedDetailFilters params={filters} except={["reactionQ", "reactionPage"]} />
+              <label className="min-w-0 flex-1 font-bold">Search associated reactions
+                <input className="mt-2 block w-full rounded-lg border border-border bg-white px-3 py-2 font-normal dark:border-dark_border dark:bg-dark_b" name="reactionQ" defaultValue={reactionQuery} placeholder="Reaction ID, equation, or EC number" type="search" />
+              </label>
+              <div className="flex flex-wrap items-center gap-3">
+                <button className="rounded-lg bg-primary px-4 py-2 font-bold text-white" type="submit">Search reactions</button>
+                {reactionQuery ? <Link className="py-2 font-bold text-primary hover:underline" href={detailHref(detailPath, filters, { reactionQ: null, reactionPage: null }, "function")}>Clear reaction filter</Link> : null}
+              </div>
+            </form>
+            <DetailPagination path={detailPath} params={filters} pageKey="reactionPage" page={associatedPage.page} total={associatedPage.total} pageSize={associatedPage.pageSize} returned={reactions.length} anchor="function" label="associated reactions" />
+            {reactions.length ? <AssociatedReactionTable reactions={reactions} /> : <p className="text-sm text-muted">No associated reactions match this search.</p>}
           </Section>
 
           <Section id="sequence" title="Protein Sequence">
             <div className="mb-4 grid gap-4 text-sm md:grid-cols-3">
               <Meta label="Sequence status" value={enzyme.has_sequence ? "available" : null} status="sequence_not_available" />
               <Meta label="Length" value={enzyme.sequence_length ? `${enzyme.sequence_length} aa` : null} status="sequence_not_available" />
-              <Meta label="Protein ID" value={enzyme.protein_id} status="not_mapped" />
+              <Meta label="Protein ID" value={publicProteinAccession(enzyme.protein_id)} status="not_mapped" />
             </div>
             <pre className="max-h-96 overflow-auto rounded-2xl bg-hero-bg p-5 text-sm leading-7 text-midnight_text dark:bg-dark_b dark:text-white">
               {formatSequence(enzyme.protein_sequence)}
             </pre>
           </Section>
 
+          <EnzymeAnnotationPanel enzymeId={enzyme.reactenz_enzyme_id} initial={enzymeAnnotations} />
+
           <Section id="structure" title="Structure">
             <StructureConfidencePanel confidence={structureConfidence} />
             <StructureViewer pdb={pdb} alphafold={alphafold} />
+            <RejectedStructureMappings rows={rejectedAlphaFold} />
           </Section>
 
           {hasProteinAnnotation ? (
@@ -267,13 +306,22 @@ export default async function EnzymeDetailPage({ params }: PageProps) {
 
           {kinetics.length ? (
             <Section id="kinetics" title="Kinetic Parameters">
+              <p className="mb-3 text-sm leading-6 text-muted">{kineticCounts.parameter_records.toLocaleString()} parameter records · {kineticCounts.source_annotations.toLocaleString()} reconciled source annotations. Repeated source annotations are grouped by reported fields; these counts do not represent independent experiments. Parameters without an explicit reaction remain enzyme-level.</p>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+                <p>Showing {kineticOffset + 1}–{kineticOffset + kinetics.length} of {kineticCounts.parameter_records.toLocaleString()} parameter records.</p>
+                {kineticPages > 1 ? <nav aria-label="Kinetic parameter pages" className="flex gap-4">
+                  {kineticPage > 1 ? <Link className="font-bold text-primary" href={kineticPageHref(kineticPage-1)}>Previous kinetics page</Link> : null}
+                  <span>Page {kineticPage} of {kineticPages}</span>
+                  {kineticPage < kineticPages ? <Link className="font-bold text-primary" href={kineticPageHref(kineticPage+1)}>Next kinetics page</Link> : null}
+                </nav> : null}
+              </div>
               <KineticTable kinetics={kinetics} checksByKineticId={kineticExternalCheckMap} />
             </Section>
           ) : null}
 
           {hasReactionEvidence ? (
             <Section id="reaction-evidence" title="Reaction-specific Activity Evidence">
-              <SpecificReactionEvidence bundle={reactionEvidence} />
+              <SpecificReactionEvidence bundle={reactionEvidence} searchParams={filters} />
             </Section>
           ) : null}
 
@@ -290,7 +338,10 @@ export default async function EnzymeDetailPage({ params }: PageProps) {
               <p className="mb-4 text-sm leading-7 text-muted">Four independent identity views show how strongly this record can be compressed and whether it is the evidence-weighted representative. Family membership supports candidate selection; it does not establish identical function.</p>
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">{sequenceFamilies.map((family) => (
                 <Link key={family.threshold} href={`/sequence-families?threshold=${family.threshold}`} className="rounded-2xl border border-border p-5 transition hover:border-primary dark:border-dark_border">
-                  <div className="flex items-center justify-between gap-2"><span className="text-xs font-black uppercase tracking-[0.16em] text-primary">NR{family.threshold}</span>{family.is_representative ? <Badge tone="green">representative</Badge> : null}</div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="reactenz-section-label text-xs font-black uppercase tracking-[0.16em]">NR{family.threshold}</span>
+                    {family.is_representative ? <Badge tone="green">representative</Badge> : null}
+                  </div>
                   <div className="mt-3 text-2xl font-black text-midnight_text dark:text-white">{family.enzyme_record_count.toLocaleString()}</div>
                   <div className="text-sm font-semibold text-muted">enzyme records · {family.unique_sequence_count.toLocaleString()} sequences</div>
                   <div className="mt-3 text-xs leading-5 text-muted">{family.species_count.toLocaleString()} species · {family.experimental_supported_count.toLocaleString()} evidence-supported</div>
@@ -621,7 +672,7 @@ function ProteinAnnotationPanel({
 
   return (
     <div className="grid gap-6">
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <AnnotationStat label="InterPro entries" value={annotation?.interpro_count ?? 0} />
         <AnnotationStat label="Pfam signatures" value={annotation?.pfam_count ?? 0} />
         <AnnotationStat label="Domain features" value={annotation?.domain_feature_count ?? 0} />
@@ -743,31 +794,48 @@ function formatProteinFeatureType(value: string) {
 function KineticTable({ kinetics, checksByKineticId }: { kinetics: KineticRow[]; checksByKineticId: Map<string, KineticExternalCheckRow[]> }) {
   if (!kinetics.length) return <p className="text-muted">No kinetic parameters available for this enzyme.</p>;
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border dark:border-dark_border">
-      <table className="w-full min-w-[1200px] text-left text-sm">
+    <div role="region" aria-label="Kinetic parameters table" tabIndex={0}
+      className="overflow-x-auto rounded-xl border border-border focus-visible:outline-2 focus-visible:outline-primary dark:border-dark_border">
+      <table className="w-full min-w-[640px] table-fixed text-left [&_td]:px-2.5 [&_td]:py-2 [&_th]:px-2.5 [&_th]:py-2">
+        <colgroup>
+          {[16, 16, 36, 32].map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}
+        </colgroup>
         <thead className="bg-hero-bg text-muted dark:bg-dark_b">
           <tr>
-            <th className="px-4 py-3">Parameter</th>
-            <th className="px-4 py-3">Value</th>
-            <th className="px-4 py-3">Subject</th>
-            <th className="px-4 py-3">Condition</th>
-            <th className="px-4 py-3">Assignment</th>
-            <th className="px-4 py-3">External validation</th>
-            <th className="px-4 py-3">Evidence</th>
+            <th scope="col">Parameter</th>
+            <th scope="col">Value</th>
+            <th scope="col">Subject &amp; conditions</th>
+            <th scope="col">Evidence</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border dark:divide-dark_border">
-          {kinetics.map((item, index) => (
-            <tr key={item.kinetic_id || `${item.parameter_type}-${item.value_text ?? item.value_numeric}-${index}`} className="align-top">
-              <td className="px-4 py-3 font-semibold">{formatKineticParameterType(item.parameter_type)}</td>
-              <td className="px-4 py-3">{item.value_text ?? item.value_numeric ?? <DataStatus status="not_reported" />} {item.unit ?? ""}</td>
-              <td className="px-4 py-3">{item.subject_name ?? <DataStatus status="not_reported" />}</td>
-              <td className="px-4 py-3">{formatExperimentalConditions(item.condition_text) ?? <DataStatus status="not_reported" />}</td>
-              <td className="px-4 py-3">{item.reaction_assignment_status ?? <DataStatus status="unresolved" />}</td>
-              <td className="px-4 py-3"><KineticExternalCheck checks={checksByKineticId.get(item.kinetic_id)} /></td>
-              <td className="px-4 py-3"><PmidBadges pmids={parseJsonArray(item.pmids_json)} /></td>
-            </tr>
-          ))}
+          {kinetics.map((item, index) => {
+            const conditions = formatExperimentalConditions(item.condition_text);
+            const checks = checksByKineticId.get(item.kinetic_id);
+            return (
+              <tr key={item.kinetic_id || `${item.parameter_type}-${item.value_text ?? item.value_numeric}-${index}`} className="align-top [&_td]:break-words">
+                <td className="font-semibold">{formatKineticParameterType(item.parameter_type)}</td>
+                <td>{item.value_text ?? item.value_numeric ?? <DataStatus status="not_reported" />} {item.unit ?? ""}</td>
+                <td>
+                  {item.subject_name}
+                  {conditions ? <div className="text-xs leading-5 text-muted">{conditions}</div> : null}
+                  {!item.subject_name && !conditions ? <DataStatus status="not_reported" /> : null}
+                </td>
+                <td>
+                  <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+                    <div className="min-w-[8rem] flex-1"><PmidBadges pmids={parseJsonArray(item.pmids_json)} compact /></div>
+                    <details className="ml-auto max-w-full text-xs leading-5 open:basis-full">
+                      <summary className="ml-auto w-fit cursor-pointer font-semibold text-primary">Record details</summary>
+                      <div className="mt-2 space-y-2">
+                        <KineticContext item={item} />
+                        {checks?.length ? <KineticExternalCheck checks={checks} /> : null}
+                      </div>
+                    </details>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -830,10 +898,10 @@ function ReferenceList({ references }: { references: ReferenceRow[] }) {
   );
 }
 
-function PmidBadges({ pmids }: { pmids: string[] }) {
+function PmidBadges({ pmids, compact = false }: { pmids: string[]; compact?: boolean }) {
   if (!pmids.length) return <DataStatus status="not_reported" />;
   return (
-    <span className="inline-flex flex-wrap gap-2">
+    <span className={`inline-flex flex-wrap ${compact ? "gap-1" : "gap-2"}`}>
       {pmids.map((pmid) => (
         <a key={pmid} className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-black text-primary hover:bg-primary hover:text-white" href={`https://pubmed.ncbi.nlm.nih.gov/${pmid}`} target="_blank" rel="noreferrer">
           PMID:{pmid}
@@ -860,7 +928,7 @@ function formatAttributeName(value: string) {
 
 function LinkList({ xrefs, pdb, alphafold }: { xrefs: XrefRow[]; pdb: PdbRow[]; alphafold: AlphaFoldRow[] }) {
   const links = [
-    ...xrefs.map((xref) => ({ key: `${xref.xref_db}-${xref.xref_value}`, label: `${xref.xref_db}: ${xref.xref_value}`, href: xref.xref_url ?? "#" })),
+    ...xrefs.map((xref) => ({ key: `${xref.xref_db}-${xref.xref_value}`, label: /^rdbsb$/i.test(xref.xref_db) ? `${xref.xref_db} source record` : `${xref.xref_db}: ${xref.xref_value}`, href: xref.xref_url ?? "#" })),
     ...pdb.slice(0, 12).map((item) => ({ key: `pdb-${item.pdb_id}-${item.chain_id}`, label: `PDB: ${item.pdb_id}`, href: externalDbUrl("pdb", item.pdb_id) ?? "#" })),
     ...alphafold.slice(0, 12).map((item) => ({
       key: `alphafold-${item.uniprot_accession}-${item.model_entity_id ?? "model"}`,

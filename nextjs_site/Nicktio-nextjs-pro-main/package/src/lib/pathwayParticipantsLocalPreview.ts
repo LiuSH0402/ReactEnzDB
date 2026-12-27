@@ -1,10 +1,9 @@
-import { releasePath } from "@/lib/paths";
 import path from "node:path";
 import { hostContextLayerAvailable } from "@/lib/hostRegistryPreview";
 import { querySqliteParams } from "@/lib/sqlite";
 import type { PathwayParticipant } from "@/lib/pathwayLocalCalculations";
 
-const STANDARD_DB = releasePath("reaction_standardization.sqlite");
+const STANDARD_DB = path.resolve(process.cwd(), "../../../web_release/reaction_standardization.sqlite");
 
 export function getLocalPathwayParticipants(reactionIds: string[]): PathwayParticipant[] {
   if (!hostContextLayerAvailable()) return [];

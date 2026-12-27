@@ -1,8 +1,15 @@
+import ActiveBrowseFilters from "@/components/ReactEnz/ActiveBrowseFilters";
+import { activeBrowseFilters } from "@/lib/activeBrowseFilters";
+import BrowseFilterError from "@/components/ReactEnz/BrowseFilterError";
+import { browseNumericFilterError } from "@/lib/browseNumericFilters";
+import { balanceLabel, balanceTone, standardizationFilterError } from "@/lib/balance-display";
 import type { Metadata } from "next";
+import BrowseNumberRange from "@/components/ReactEnz/BrowseNumberField";
 import DataListControls from "@/components/ReactEnz/DataListControls";
 import ReactionTable from "@/components/ReactEnz/ReactionTable";
 import { reactionListColumns } from "@/components/ReactEnz/listColumnOptions";
-import { searchReactionsPage } from "@/lib/reactenzdb";
+import { browseNumberRange } from "@/lib/browseNumericFilters";
+import { browseDefaultSort, getReactionBrowseMaxima, searchReactionsPage } from "@/lib/reactenzdb";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Reactions", description: "Browse biochemical reactions with enzyme candidates, compound structures, kinetics, host context, and evidence.", alternates: { canonical: "/reactions" } };
@@ -26,13 +33,19 @@ function triState(value: string): boolean | undefined {
 
 export default async function ReactionsPage({ searchParams }: PageProps) {
   const params = await searchParams;
+  const activeFilterCount = activeBrowseFilters("reactions", params).length;
+  const invalid = standardizationFilterError(Object.fromEntries(["massBalance", "chargeBalance", "stereoStatus", "structureStatus"].map(key => [key, single(params[key])])));
+  if (invalid) return <main className="reactenz-container reactenz-page"><h1>Check reaction filters</h1><p role="alert" className="my-5">{invalid}</p><a className="font-bold text-primary underline" href="/reactions">Reset reaction filters</a></main>;
+
   const q = single(params.q) ?? "";
   const direction = single(params.direction) ?? "all";
   const completeValue = single(params.complete) ?? "all";
   const complete = completeValue === "true" ? true : completeValue === "false" ? false : undefined;
+  const organismId = single(params.organismId);
+  const chassisId = single(params.chassisId);
   const organism = single(params.organism) ?? "";
   const chassis = single(params.chassis) ?? "";
-  const sort = single(params.sort) ?? "completeness";
+  const sort = single(params.sort) || browseDefaultSort.reactions;
   const dir = single(params.dir) ?? "desc";
   const page = intParam(single(params.page), 1);
   const pageSize = intParam(single(params.pageSize), 20);
@@ -41,9 +54,22 @@ export default async function ReactionsPage({ searchParams }: PageProps) {
   const kegg = single(params.kegg) ?? "";
   const metacyc = single(params.metacyc) ?? "";
   const mnx = single(params.mnx) ?? "";
-  const minEnzymes = single(params.minEnzymes) ?? "";
-  const minKinetics = single(params.minKinetics) ?? "";
-  const minEvidenceScore = single(params.minEvidenceScore) ?? "";
+  const externalIdentifiers = [
+    { name: "rhea", label: "Rhea", value: rhea },
+    { name: "kegg", label: "KEGG", value: kegg },
+    { name: "metacyc", label: "MetaCyc", value: metacyc },
+    { name: "mnx", label: "MNXref", value: mnx },
+  ].filter(({ value }) => value);
+  const maxima = getReactionBrowseMaxima();
+  const numericRanges = [
+    { label: "Linked enzyme records", ...browseNumberRange(params, "Enzymes", maxima.enzymes) },
+    { label: "Kinetic records", ...browseNumberRange(params, "Kinetics", maxima.kinetics) },
+    { label: "Annotation richness (0–100)", ...browseNumberRange(params, "EvidenceScore", 100) },
+  ];
+  const numericFilters = Object.fromEntries(numericRanges.flatMap(({ min, max }) => [[min.name, min.value], [max.name, max.value]]));
+  const invalidNumbers = numericRanges.some(({ min, max }) => min.error || max.error);
+  const numericError = browseNumericFilterError(params, { Enzymes: maxima.enzymes, Kinetics: maxima.kinetics });
+  if (numericError && !invalidNumbers) return <BrowseFilterError message={numericError} resetHref="/reactions" />;
   const massBalance = single(params.massBalance) ?? "all";
   const chargeBalance = single(params.chargeBalance) ?? "all";
   const stereoStatus = single(params.stereoStatus) ?? "all";
@@ -51,26 +77,26 @@ export default async function ReactionsPage({ searchParams }: PageProps) {
   const exactRheaValue = single(params.exactRhea) ?? "all";
   const atomMappedValue = single(params.atomMapped) ?? "all";
   const conflictFreeValue = single(params.conflictFree) ?? "all";
-  const result = searchReactionsPage({
+  const queryFilters = {
+    dataset: single(params.dataset),
+    minParticipants: single(params.minParticipants),
+    maxParticipants: single(params.maxParticipants),
+    minPairs: single(params.minPairs),
+    maxPairs: single(params.maxPairs),
+  };
+  const result = invalidNumbers ? null : searchReactionsPage({
+    organismId, chassisId,
     q, direction, complete, organism, chassis, sort, dir, page, pageSize, ec, rhea, kegg, metacyc, mnx,
-    minEnzymes, minKinetics, minEvidenceScore,
+    ...queryFilters,
+    ...numericFilters,
     massBalance: massBalance === "all" ? undefined : massBalance,
     chargeBalance: chargeBalance === "all" ? undefined : chargeBalance,
     stereoStatus: stereoStatus === "all" ? undefined : stereoStatus,
     structureStatus: structureStatus === "all" ? undefined : structureStatus,
     exactRhea: triState(exactRheaValue), atomMapped: triState(atomMappedValue), conflictFree: triState(conflictFreeValue),
   });
-  const reactions = result.rows;
   const sortConfig = { pathname: "/reactions", searchParams: params, currentSort: sort, currentDir: dir };
-  const activeQualityFilters = [
-    massBalance !== "all" ? `Mass: ${massBalance.replaceAll("_", " ")}` : null,
-    chargeBalance !== "all" ? `Charge: ${chargeBalance.replaceAll("_", " ")}` : null,
-    stereoStatus !== "all" ? `Stereo: ${stereoStatus.replaceAll("_", " ")}` : null,
-    structureStatus !== "all" ? `Structure: ${structureStatus.replaceAll("_", " ")}` : null,
-    exactRheaValue !== "all" ? (exactRheaValue === "true" ? "Exact Rhea identity" : "Without exact Rhea identity") : null,
-    atomMappedValue !== "all" ? (atomMappedValue === "true" ? "Atom mapping available" : "No atom mapping") : null,
-    conflictFreeValue !== "all" ? (conflictFreeValue === "true" ? "Conflict-free" : "Has recorded conflicts") : null,
-  ].filter((value): value is string => Boolean(value));
+
 
   return (
     <main className="reactenz-container reactenz-page">
@@ -82,13 +108,24 @@ export default async function ReactionsPage({ searchParams }: PageProps) {
         </p>
       </section>
 
-      <details className="mb-4 rounded-2xl border border-border bg-white p-4 dark:border-dark_border dark:bg-darkmode">
-        <summary className="cursor-pointer list-none text-sm font-semibold uppercase tracking-[0.14em] text-primary">▾ Filter reactions</summary>
+      {(organismId || chassisId) && (
+        <p className="mb-4 text-sm font-semibold">
+          {organismId && <span className="mr-4">Source organism record: {organismId}</span>}
+          {chassisId && <span>Chassis annotation record: {chassisId}</span>}
+        </p>
+      )}
+      <details className="mb-4 rounded-2xl border border-border bg-white p-4 dark:border-dark_border dark:bg-darkmode" open={invalidNumbers || undefined}>
+        <summary className="cursor-pointer list-none text-sm font-semibold uppercase tracking-[0.14em] text-primary">▾ Filter reactions{activeFilterCount ? ` · ${activeFilterCount} active` : ""}</summary>
         <form action="/reactions" className="mt-4 grid gap-3 md:grid-cols-3">
           {q ? <input type="hidden" name="q" value={q} /> : null}
+          {organismId && <input type="hidden" name="organismId" value={organismId} />}
+          {chassisId && <input type="hidden" name="chassisId" value={chassisId} />}
+          {Object.entries(queryFilters).filter(([, value]) => value).map(([key, value]) => <input type="hidden" key={key} name={key} value={value} />)}
           <input type="hidden" name="sort" value={sort} />
           <input type="hidden" name="dir" value={dir} />
-          <input type="hidden" name="pageSize" value={result.pageSize} />
+          <input type="hidden" name="pageSize" value={result?.pageSize ?? pageSize} />
+          {externalIdentifiers.map(({ name, value }) => <input key={name} type="hidden" name={name} value={value} />)}
+          {invalidNumbers ? <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300 md:col-span-3">Check the marked numeric filters and apply again.</p> : null}
           <label className="text-sm font-bold">Direction
             <select name="direction" defaultValue={direction} className="mt-2 block w-full border border-border bg-hero-bg px-4 py-3 dark:border-dark_border dark:bg-dark_b dark:text-white">
               <option value="all">All</option>
@@ -115,39 +152,24 @@ export default async function ReactionsPage({ searchParams }: PageProps) {
           <label className="text-sm font-bold">EC number
             <input name="ec" defaultValue={ec} placeholder="e.g. 1.1.1.1" className="mt-2 block w-full border border-border bg-hero-bg px-4 py-3 dark:border-dark_border dark:bg-dark_b" />
           </label>
-          <label className="text-sm font-bold">Rhea
-            <input name="rhea" defaultValue={rhea} placeholder="RHEA identifier" className="mt-2 block w-full border border-border bg-hero-bg px-4 py-3 dark:border-dark_border dark:bg-dark_b" />
-          </label>
-          <label className="text-sm font-bold">KEGG
-            <input name="kegg" defaultValue={kegg} placeholder="KEGG reaction" className="mt-2 block w-full border border-border bg-hero-bg px-4 py-3 dark:border-dark_border dark:bg-dark_b" />
-          </label>
-          <label className="text-sm font-bold">MetaCyc
-            <input name="metacyc" defaultValue={metacyc} placeholder="MetaCyc reaction" className="mt-2 block w-full border border-border bg-hero-bg px-4 py-3 dark:border-dark_border dark:bg-dark_b" />
-          </label>
-          <label className="text-sm font-bold">MNXref
-            <input name="mnx" defaultValue={mnx} placeholder="MNXR identifier" className="mt-2 block w-full border border-border bg-hero-bg px-4 py-3 dark:border-dark_border dark:bg-dark_b" />
-          </label>
-          <label className="text-sm font-bold">Min enzymes
-            <input name="minEnzymes" defaultValue={minEnzymes} type="number" min="0" className="mt-2 block w-full border border-border bg-hero-bg px-4 py-3 dark:border-dark_border dark:bg-dark_b" />
-          </label>
-          <label className="text-sm font-bold">Min kinetics
-            <input name="minKinetics" defaultValue={minKinetics} type="number" min="0" className="mt-2 block w-full border border-border bg-hero-bg px-4 py-3 dark:border-dark_border dark:bg-dark_b" />
-          </label>
-          <label className="text-sm font-bold">Min annotation richness
-            <input name="minEvidenceScore" defaultValue={minEvidenceScore} type="number" min="0" max="100" placeholder="0-100" className="mt-2 block w-full border border-border bg-hero-bg px-4 py-3 dark:border-dark_border dark:bg-dark_b" />
-          </label>
+          <div className="mt-1 md:col-span-3">
+            <div className="grid gap-3 md:grid-cols-3">
+              {numericRanges.map(range => <BrowseNumberRange key={range.min.name} {...range} />)}
+            </div>
+            <p className="mt-2 text-xs text-muted dark:text-white/60">Leave either limit blank to keep that end open.</p>
+          </div>
           <div className="md:col-span-3 mt-2 border-t border-border pt-5 dark:border-dark_border">
-            <div className="text-xs font-black uppercase tracking-[0.16em] text-primary">Standardization quality</div>
-            <p className="mt-2 text-sm leading-6 text-muted dark:text-white/60">Filter by the normalized reaction identity layer. These controls select existing evidence; they do not create new mappings or infer missing chemistry.</p>
+            <div className="reactenz-section-label text-xs font-black uppercase tracking-[0.16em]">Standardization quality</div>
+            <p className="mt-2 text-sm leading-6 text-muted dark:text-white/60">Filter by the normalized reaction identity layer. These controls select existing evidence; they do not create new mappings or infer missing chemistry. Balanced means the represented equation was checked. Difference detected means a calculated difference; not assessable means the available structures or participant scope prevent a conclusion.</p>
           </div>
           <label className="text-sm font-bold">Full mass balance
             <select name="massBalance" defaultValue={massBalance} className="mt-2 block w-full border border-border bg-hero-bg px-4 py-3 dark:border-dark_border dark:bg-dark_b dark:text-white">
-              <option value="all">Any status</option><option value="balanced">Balanced</option><option value="hydrogen_only_imbalance">Hydrogen-only imbalance</option><option value="unbalanced">Unbalanced</option><option value="unknown_missing_structure">Unknown: generic or missing structure</option>
+              <option value="all">Any status</option><option value="balanced">Balanced</option><option value="difference">Difference detected</option><option value="hydrogen_only_imbalance">Difference: hydrogen only</option><option value="unbalanced">Difference: non-hydrogen elements</option><option value="not_assessable">Not assessable</option><option value="unknown_missing_structure">Not assessable: missing structures</option><option value="not_computable_variable_scope">Not assessable: generic participants</option><option value="not_computable_unresolved_participant_scope">Not assessable: participant scope</option>{massBalance === "not_balanced" ? <option value="not_balanced">Not confirmed balanced</option> : null}
             </select>
           </label>
           <label className="text-sm font-bold">Full charge balance
             <select name="chargeBalance" defaultValue={chargeBalance} className="mt-2 block w-full border border-border bg-hero-bg px-4 py-3 dark:border-dark_border dark:bg-dark_b dark:text-white">
-              <option value="all">Any status</option><option value="balanced">Balanced</option><option value="unbalanced">Unbalanced</option><option value="unknown_missing_structure">Unknown: generic or missing structure</option>
+              <option value="all">Any status</option><option value="balanced">Balanced</option><option value="difference">Difference detected</option><option value="not_assessable">Not assessable</option><option value="unknown_missing_structure">Not assessable: missing structures</option><option value="not_computable_variable_scope">Not assessable: generic participants</option><option value="not_computable_unresolved_participant_scope">Not assessable: participant scope</option>{chargeBalance === "not_balanced" ? <option value="not_balanced">Not confirmed balanced</option> : null}
             </select>
           </label>
           <label className="text-sm font-bold">Stereo completeness
@@ -175,46 +197,33 @@ export default async function ReactionsPage({ searchParams }: PageProps) {
               <option value="all">Any status</option><option value="true">No recorded conflicts</option><option value="false">Has recorded conflicts</option>
             </select>
           </label>
-          <div className="flex items-end gap-3">
+          <div className="flex items-end justify-end gap-2 md:col-span-2">
             <button className="rounded-xl bg-primary px-5 py-3 font-bold text-white">Apply</button>
             <a href="/reactions" className="rounded-xl border border-border px-5 py-3 font-bold dark:border-dark_border">Reset</a>
           </div>
         </form>
       </details>
+      <ActiveBrowseFilters entity="reactions" params={params} />
 
-      <DataListControls
-        tableId="reactions-table"
-        exportType="reactions"
-        total={result.total}
-        page={result.page}
-        pageSize={result.pageSize}
-        totalPages={result.totalPages}
-        columns={reactionListColumns}
-        storageVersion="compact-core-v3"
-      />
+      {result ? (
+        <>
+          <DataListControls
+            tableId="reactions-table"
+            exportType="reactions"
+            total={result.total}
+            page={result.page}
+            pageSize={result.pageSize}
+            totalPages={result.totalPages}
+            columns={reactionListColumns}
+            exportOrder={{ sort, dir }}
+            storageVersion="compact-core-v3"
+          />
 
-      <div>
-        {activeQualityFilters.length ? (
-          <div className="mb-4 border-y border-border py-3 dark:border-dark_border">
-            <div className="flex flex-wrap items-center gap-2 text-sm"><span className="mr-1 font-black text-midnight_text dark:text-white">Quality filters</span>{activeQualityFilters.map((filter) => <span className="rounded-full bg-primary/10 px-3 py-1.5 font-semibold text-primary" key={filter}>{filter}</span>)}</div>
+          <div>
+            <ReactionTable reactions={result.rows} tableId="reactions-table" sort={sortConfig} />
           </div>
-        ) : null}
-        {(organism || chassis) ? (
-          <div className="mb-4 flex flex-wrap gap-3 text-sm font-semibold">
-            {organism ? (
-              <span className="rounded-full bg-hero-bg px-4 py-2 text-primary dark:bg-dark_b">
-                Source organism: {organism}
-              </span>
-            ) : null}
-            {chassis ? (
-              <span className="rounded-full bg-hero-bg px-4 py-2 text-primary dark:bg-dark_b">
-                Chassis: {chassis}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-        <ReactionTable reactions={reactions} tableId="reactions-table" sort={sortConfig} />
-      </div>
+        </>
+      ) : null}
     </main>
   );
 }

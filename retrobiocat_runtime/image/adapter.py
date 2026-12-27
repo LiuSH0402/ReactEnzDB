@@ -168,7 +168,7 @@ def main() -> int:
     with contextlib.redirect_stdout(sys.stderr):
         payload = plan(
             args.target.strip(),
-            max(1, min(args.steps, 3)),
+            max(1, min(args.steps, 5)),
             max(1, min(args.top_k, 10)),
             max(25, min(args.max_nodes, 250)),
         )

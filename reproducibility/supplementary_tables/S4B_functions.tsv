@@ -1,0 +1,11 @@
+Resource	Structure to reaction or enzyme	Target to precursors	Multistep routes	Route step to enzyme or literature
+ReactEnzDB 1.0	✓	✓	✓	✓
+RDBSB	-	-	✓	-
+RetroBioCat	✓	✓	✓	✓
+Selenzyme / RF	✓	-	-	-
+Rhea	✓	-	-	-
+UniProtKB	✓	-	-	-
+BRENDA	✓	-	-	-
+SABIO-RK	✓	-	-	-
+KEGG REACTION	✓	✓	✓	-
+MetaCyc	✓	-	✓	-

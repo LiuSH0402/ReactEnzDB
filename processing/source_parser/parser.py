@@ -156,7 +156,7 @@ def _build_biopart(
         "pathway_annotations_json": _group_json(general_map, "pathways"),
         "optimum_ph_json": _group_json(general_map, "optimum ph"),
         "optimum_temperature_json": _group_json(general_map, "optimum temperature(ºc)")
-        or _group_json(general_map, "optimum temperature(\u6f5ec)"),
+        or _group_json(general_map, "optimum temperature(潞c)"),
         "temperature_stability_json": None,
         "ph_stability_json": None,
         "molecular_weight_json": None,
@@ -788,11 +788,19 @@ def _parse_kinetics(
             parameter_type = (payload["title"] or "").replace("/", "_").replace(" ", "_").lower()
             items = payload["items"] or [{"value_text": payload["text"], "sources": [], "pmids": []}]
             for index, item in enumerate(items, start=1):
+                # A substrate badge is a typed field, not a provenance badge.
+                # Preserve identifiers verbatim; multiple substrates stay ambiguous.
+                item = dict(item)
+                roles = _kinetic_badge_roles(item.get("raw_html"))
+                item["reported_substrate_identifiers"] = roles["substrates"]
+                item["sources"] = [s for s in item.get("sources", []) if s not in roles["substrates"]]
                 text = item.get("value_text") or item.get("display_text") or item.get("text")
                 if text in {None, "", "-", "?"}:
                     continue
                 condition_text = _condition_text_from_item(item)
                 subject_name = _subject_from_text(text)
+                if not subject_name and len(roles["substrates"]) == 1:
+                    subject_name = roles["substrates"][0]
                 compound_id = _match_compound(text, compound_lookup)
                 (
                     assigned_reaction_id,
@@ -808,7 +816,9 @@ def _parse_kinetics(
                     compound_lookup=compound_lookup,
                     fallback_compound_id=compound_id,
                 )
-                evidence_pmids = item.get("pmids") or _pmids_from_fragment(payload["raw_html"])
+                # A neighbouring parameter's citation is not evidence for this
+                # measurement. Recover only references in the item's own scope.
+                evidence_pmids = sorted(set(item.get("pmids") or []) | set(_pmids_from_fragment(item.get("raw_html"))))
                 kinetic_seed = "|".join(
                     [
                         biopart_id,
@@ -828,9 +838,9 @@ def _parse_kinetics(
                         "reaction_id": assigned_reaction_id,
                         "compound_id": compound_id,
                         "parameter_type": parameter_type,
-                        "value_text": text,
+                        "value_text": _canonical_kinetic_value_text(text, parameter_type),
                         "value_numeric": safe_float(text),
-                        "unit": "uM" if text and "uM" in text else None,
+                        "unit": _explicit_kinetic_unit(text, parameter_type),
                         "subject_name": subject_name,
                         "subject_compound_name": subject_name,
                         "condition_text": condition_text,
@@ -844,6 +854,39 @@ def _parse_kinetics(
                     }
                 )
     return kinetics
+
+
+def _kinetic_badge_roles(raw_html: str | None) -> dict[str, list[str]]:
+    substrates: list[str] = []
+    fragment = BeautifulSoup(raw_html or "", "html.parser")
+    for pop in fragment.select("[data-content]"):
+        label = normalize_text(BeautifulSoup(pop.get("data-content") or "", "html.parser").get_text(" ", strip=True))
+        if label and re.fullmatch(r"substrates?\s*:?", label, re.I):
+            for badge in pop.select("span.badge"):
+                value = normalize_text(badge.get_text(" ", strip=True))
+                if value and value not in substrates:
+                    substrates.append(value)
+    return {"substrates": substrates}
+
+
+def _explicit_kinetic_unit(text: str | None, parameter_type: str) -> str | None:
+    # Only the unit immediately following the reported number is eligible.
+    # In particular, buffer concentration in a later condition is not a Km unit.
+    number = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
+    prefix = re.match(r"^\s*(?:[<>~≈≤≥]=?\s*)?" + number + r"(?:\s*(?:[-–—]|to|±|\+/-)\s*" + number + r")?\s*(.*)$", text or "", re.I)
+    if not prefix:
+        return None
+    tail = prefix[1].replace("μ", "u").replace("µ", "u")
+    units = {
+        "km": ["mg/mL", "mg/ml", "mM", "uM", "nM", "pM", "M"],
+        "kcat": ["s^-1", "s-1", "1/s", "min^-1", "min-1", "1/min", "sec(-1)"],
+        "kcat_km": ["mM^-1 s^-1", "M^-1 s^-1", "uM^-1 s^-1", "1/(mM*s)", "1/(M*s)"],
+        "vmax": ["umol/min/mg", "nmol/min/mg", "pmol/min/mg", "U/mg"],
+    }
+    for unit in units.get(parameter_type, []):
+        if tail.startswith(unit) and (len(tail) == len(unit) or tail[len(unit)] in " (,[;"):
+            return unit
+    return None
 
 
 def _reaction_compound_membership(reaction_compounds: list[dict[str, Any]]) -> dict[str, set[str]]:
@@ -983,13 +1026,10 @@ def _group_payload(group: Tag, reference_lookup: dict[str, str] | None = None) -
 
 def _parse_group_item(li: Tag, reference_lookup: dict[str, str]) -> dict[str, Any]:
     direct_divs = [child for child in li.find_all("div", recursive=False)]
-    value_text = None
-    if direct_divs:
+    mouse_anchor = li.select_one("a.mouse")
+    value_text = normalize_text(mouse_anchor.get_text(" ", strip=True)) if mouse_anchor else None
+    if not value_text and direct_divs:
         value_text = normalize_text(direct_divs[0].get_text(" ", strip=True))
-    if not value_text:
-        mouse_anchor = li.select_one("a.mouse")
-        if mouse_anchor:
-            value_text = normalize_text(mouse_anchor.get_text(" ", strip=True))
     display_text = normalize_text(li.get_text(" ", strip=True))
     sources = [
         normalize_text(badge.get_text(" ", strip=True))
@@ -1012,6 +1052,10 @@ def _parse_group_item(li: Tag, reference_lookup: dict[str, str]) -> dict[str, An
         pmids.extend(parsed["pmids"])
         citations.extend(parsed["citations"])
         external_links.extend(parsed["external_links"])
+
+    for pmid in _pmids_from_fragment(str(li)):
+        pmids.append(pmid)
+        citations.append({"pmid": pmid, "citation_text": reference_lookup.get(pmid) or pmid})
 
     return {
         "value_text": value_text or display_text,
@@ -1148,13 +1192,46 @@ def _subject_from_text(text: str | None) -> str | None:
     if not text:
         return None
     match = re.search(r"for (.+)$", text, flags=re.I)
-    return normalize_text(match.group(1)) if match else None
+    if not match:
+        return None
+    # UniProt evidence tags describe the source, not the substrate name.
+    subject = re.split(r"\s*\{\s*ECO:\d+", match.group(1), maxsplit=1)[0]
+    return normalize_text(subject.rstrip(" ,;"))
+
+
+def _canonical_kinetic_value_text(text: str, parameter_type: str) -> str:
+    """Separate an explicit Km unit/subject from its numeric literal.
+
+    The caller still derives units, subjects and qualifiers from the original
+    text, and preserves that text in raw_json.item. Unknown trailing qualifiers
+    are deliberately left untouched rather than silently discarded.
+    """
+    if parameter_type != "km":
+        return text
+    number = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
+    head = r"(?:<=|>=|≤|≥|<|>|~|≈|about\s+|ca\.\s*)?\s*" + number
+    head += r"(?:\s*(?:[-–—]|to\b)\s*" + number + r")?"
+    match = re.fullmatch(
+        r"\s*(?P<value>" + head + r")\s*(?:mM|uM|µM|μM|nM|pM|M)"
+        r"(?:\s+(?:for\s+.+|\{ECO:.+))?\s*",
+        text,
+    )
+    return normalize_text(match.group("value")) if match else text
 
 
 def _pmids_from_fragment(html_fragment: str | None) -> list[str]:
     if not html_fragment:
         return []
-    return sorted(set(re.findall(r"ref(\d{5,9})", html_fragment)))
+    fragment = html_fragment
+    for _ in range(3):
+        decoded = unescape(fragment)
+        if decoded == fragment:
+            break
+        fragment = decoded
+    # Only explicit citation namespaces are accepted. Legacy PubMed identifiers
+    # can have fewer than five digits; arbitrary numeric badges remain excluded.
+    prefixes = r"(?:#ref|pubmed\.ncbi\.nlm\.nih\.gov/|(?:www\.)?ncbi\.nlm\.nih\.gov/pubmed/|\b(?:PubMed|PMID)\s*:\s*)"
+    return sorted(set(re.findall(prefixes + r"([1-9]\d{0,8})(?![\w])", fragment, re.I)))
 
 
 def _match_compound(text: str | None, compound_lookup: dict[str, str]) -> str | None:
@@ -1226,7 +1303,7 @@ def _parse_popover_fragment(fragment: str | None, reference_lookup: dict[str, st
         text = normalize_text(anchor.get_text(" ", strip=True))
         if not href:
             continue
-        ref_match = re.search(r"#ref(\d{5,9})", href)
+        ref_match = re.search(r"#ref([1-9]\d{0,8})(?![\w])", href)
         if ref_match:
             pmid = ref_match.group(1)
             pmids.append(pmid)
@@ -1238,6 +1315,9 @@ def _parse_popover_fragment(fragment: str | None, reference_lookup: dict[str, st
             )
         elif not href.startswith("javascript:"):
             external_links.append({"text": text, "href": href})
+    for pmid in _pmids_from_fragment(fragment):
+        pmids.append(pmid)
+        citations.append({"pmid": pmid, "citation_text": reference_lookup.get(pmid) or pmid})
     return {
         "pmids": sorted(set(pmids)),
         "citations": _unique_citations(citations),
@@ -1337,12 +1417,16 @@ def _condition_text_from_item(item: dict[str, Any]) -> str | None:
     raw_html = item.get("raw_html")
     if not raw_html:
         return None
-    fragments = re.findall(r"<p class='text-primary my-0'>(.*?)</p>", raw_html)
-    cleaned = [
-        normalize_text(BeautifulSoup(unescape(fragment), "html.parser").get_text(" ", strip=True))
-        for fragment in fragments
-    ]
-    cleaned = [value for value in cleaned if value]
+    cleaned = []
+    value_text = normalize_text(item.get("value_text"))
+    for pop in BeautifulSoup(raw_html, "html.parser").select("[data-content]"):
+        fragment = BeautifulSoup(unescape(pop.get("data-content") or ""), "html.parser")
+        for paragraph in fragment.select("p.text-primary"):
+            value = normalize_text(paragraph.get_text(" ", strip=True))
+            # UniProt popups may repeat the parameter itself in blue. That is
+            # provenance context, not an additional assay condition.
+            if value and value != value_text and value not in cleaned:
+                cleaned.append(value)
     return " | ".join(cleaned) if cleaned else None
 
 

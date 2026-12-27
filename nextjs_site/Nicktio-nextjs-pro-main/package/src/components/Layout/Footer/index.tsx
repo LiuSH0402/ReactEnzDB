@@ -2,42 +2,9 @@ import Image from "next/image";
 import Link from "next/link";
 import VisitorCounter from "@/components/Layout/Footer/VisitorCounter";
 import { reactEnzDBBrand } from "@/lib/brand";
-import { REACTENZDB_RELEASE } from "@/lib/release";
-import { getLocalReleaseRevision } from "@/lib/localReleaseRevision";
+import { dataReleaseLabel, getLocalReleaseRevision } from "@/lib/localReleaseRevision";
 
-const groups: Array<{
-  title: string;
-  links: Array<{ label: string; href?: string; note?: string }>;
-}> = [
-  {
-    title: "Explore",
-    links: [
-      { label: "Search", href: "/search" },
-      { label: "Browse", href: "/browse" },
-      { label: "Tools", href: "/tools" },
-      { label: "Statistics", href: "/statistics" },
-      { label: "Help", href: "/help" },
-    ],
-  },
-  {
-    title: "Data",
-    links: [
-      { label: "Reactions", href: "/reactions" },
-      { label: "Enzymes", href: "/enzymes" },
-      { label: "Hosts", href: "/hosts" },
-    ],
-  },
-  {
-    title: "Resources",
-    links: [
-      { label: "Downloads", href: "/downloads" },
-      { label: "API", href: "/documentation/api" },
-      { label: "About", href: "/about" },
-      { label: "Methodology", href: "/methodology" },
-      { label: "Maintenance", href: "/maintenance" },
-    ],
-  },
-];
+import { footerNavigationGroups as groups } from "@/lib/siteNavigation";
 
 export default function Footer() {
   const localRevision = getLocalReleaseRevision();
@@ -69,7 +36,7 @@ export default function Footer() {
         ))}
       </div>
       <div className="reactenz-footer-meta reactenz-container">
-        <span>ReactEnzDB web release {REACTENZDB_RELEASE.version}{localRevision ? ` · ${localRevision.published ? "Data revision" : "Local data revision"} ${localRevision.date}` : ""}</span>
+        <span>ReactEnzDB · {dataReleaseLabel(localRevision)}</span>
         <span>LinDing Group · UESTC</span>
         <VisitorCounter />
       </div>

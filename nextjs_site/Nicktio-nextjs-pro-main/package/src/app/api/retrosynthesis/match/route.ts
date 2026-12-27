@@ -1,8 +1,11 @@
+import { publicRecordValues } from "@/lib/publicRecordValues";
+import { getToolHostContext } from "@/lib/toolHostContext";
 import { NextResponse } from "next/server";
-import { getPairLiterature } from "@/lib/pairLiterature";
+import { getPairLiterature, getTargetLiterature } from "@/lib/pairLiterature";
 import { findEnzymeCandidates, getReaction } from "@/lib/reactenzdb";
-import { getReactionCandidateEvidence } from "@/lib/evidence-release";
+import { getReactionCandidateEvidence, getReactionCandidateRankingEvidence } from "@/lib/evidence-release";
 import { resolveReactionStructures } from "@/lib/retrosynthesisMapping";
+import { candidatePriority, compareReactionCandidates } from "@/lib/reactionCandidateRanking";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -46,18 +49,29 @@ export async function POST(request: Request) {
       // Never resurrect hidden records or attach an index built for another equation.
       if (!reaction || reaction.reaction_direction !== match.reaction_direction
           || reaction.reaction_equation_display !== match.equation) return [];
-      const candidates = findEnzymeCandidates({ target: reaction.reactenz_reaction_id, limit: 30 }).candidates;
+      const rankingEvidence = getReactionCandidateRankingEvidence(match.reaction_id);
+      const rankingByProtein = new Map(rankingEvidence.map((row) => [row.biopart_id, row]));
+      const notes = getTargetLiterature("reaction", match.reaction_id);
+      const prioritizedIds = new Set([...rankingByProtein.keys(), ...notes.map((row) => row.biopart_id)]);
+      const candidateEvidenceTiers = Object.fromEntries([...prioritizedIds].map((id) => [id,
+        candidatePriority(rankingByProtein.get(id), getPairLiterature(match.reaction_id, id)).tier]).filter(([, tier]) => tier !== 6));
+      // Apply reaction-specific evidence BEFORE the candidate limit, across all eligible core links.
+      const candidates = findEnzymeCandidates({ target: reaction.reactenz_reaction_id, limit: 30, candidateEvidenceTiers }).candidates;
       const evidence = getReactionCandidateEvidence(match.reaction_id, candidates.map((row) => row.biopart_id));
       const pairs = new Map(evidence.summaries.map((row) => [row.biopart_id, row]));
       return [{
         target: serializeTarget(reaction),
+        host_context: getToolHostContext(reaction, match.orientation, candidates),
         structure_match: match,
         evidence_available: evidence.available,
+        total_candidates: reaction.enzyme_count,
+        candidate_ranking: "reaction_evidence_then_kinetics_then_annotation_v1",
         candidates: candidates.map((candidate) => ({ ...candidate,
+          priority: candidatePriority(rankingByProtein.get(candidate.biopart_id), getPairLiterature(match.reaction_id, candidate.biopart_id), candidate.kinetic_count),
           reaction_evidence: pairs.get(candidate.biopart_id) ?? null,
           literature_record_count: getPairLiterature(match.reaction_id, candidate.biopart_id).length,
           reaction_evidence_url: `/api/retrosynthesis/evidence?reactionId=${encodeURIComponent(reaction.reactenz_reaction_id)}&enzymeId=${encodeURIComponent(candidate.reactenz_enzyme_id)}`,
-        })),
+        })).sort(compareReactionCandidates),
       }];
     });
     const unique = resolved.total_matches === 1 && matches.length === 1 ? matches[0] : undefined;
@@ -75,7 +89,7 @@ export async function POST(request: Request) {
         };
 
     return NextResponse.json(
-      {
+      publicRecordValues({
         classification,
         target: unique?.target ?? null,
         structure_match: unique?.structure_match ?? null,
@@ -85,11 +99,11 @@ export async function POST(request: Request) {
         query: resolved.query,
         normalization_policy: resolved.normalization_policy,
         rdkit_version: resolved.rdkit_version,
-        excluded: resolved.excluded,
+        excluded: resolved.excluded.map(item => ({ ...item, reactenz_reaction_id: getReaction(item.reaction_id)?.reactenz_reaction_id ?? null })),
         total_reference_matches: resolved.total_matches,
         truncated: resolved.truncated,
         accepted_reaction_identity: false,
-      },
+      }),
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (caught) {

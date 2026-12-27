@@ -1,9 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
 
+export function resolveReviewedDownloadRoot(releaseDir, configuredRoot) {
+  if (configuredRoot) return path.resolve(configuredRoot);
+  try {
+    const pointer = JSON.parse(fs.readFileSync(path.join(releaseDir, "PUBLIC_DOWNLOAD_POINTER.json"), "utf8"));
+    if (typeof pointer.root === "string" && pointer.root.trim()) return path.resolve(releaseDir, pointer.root);
+  } catch { /* Missing pointers use the portable current-release location. */ }
+  return path.resolve(releaseDir, "../reviewed_downloads");
+}
+
 export function reviewedDownloadRoot() {
-  if (process.env.REACTENZDB_DOWNLOAD_ROOT) return path.resolve(process.env.REACTENZDB_DOWNLOAD_ROOT);
-  return path.resolve(process.cwd(), "../../../data/downloads");
+  return resolveReviewedDownloadRoot(path.resolve(process.cwd(), "../../../web_release"), process.env.REACTENZDB_DOWNLOAD_ROOT);
 }
 
 function safeRelative(value) {
@@ -47,5 +55,6 @@ export function resolveReviewedFile(key, aliases = {}, root = reviewedDownloadRo
 }
 
 export function reviewedHref(file) {
-  return `/api/reactenzdb/release-file?file=${encodeURIComponent("reviewed:" + file.path)}`;
+  const version = file.sha256 ? `&v=${encodeURIComponent(file.sha256)}` : "";
+  return `/api/reactenzdb/release-file?file=${encodeURIComponent("reviewed:" + file.path)}${version}`;
 }

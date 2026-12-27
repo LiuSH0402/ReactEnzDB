@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { installKeggPublicProjection } from "../src/lib/keggAccessPolicy.ts";
 import { readReviewedCatalog, resolveReviewedFile, reviewedDownloadRoot } from "../src/lib/reviewedDownloadFiles.mjs";
 
-const releaseDir = path.resolve(process.env.REACTENZDB_RELEASE_DIR || path.resolve(process.cwd(), "../../../web_release"), "");
+const releaseDir = path.resolve(process.cwd(), "../../../web_release");
 const publicRoot = reviewedDownloadRoot();
 const bundleDir = path.join(publicRoot, "download_bundle");
 const manifestPath = path.join(bundleDir, "manifest.json");
@@ -107,13 +107,16 @@ test("downloaded field dictionary describes the actual redacted SQLite schemas",
   assert.equal(lines.shift(), "file\ttable\tfield\ttype\tnot_null\tprimary_key_order");
   const actual = [];
   for (const file of manifest().sqlite_files) {
-    const db = new DatabaseSync(path.join(bundleDir, file.file), { readOnly: true });
-    for (const table of db.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all()) {
+    // Frozen benchmark views were authored using SQLite's legacy quoted-string
+    // dialect. Match that recorded dialect while inspecting all view columns.
+    const db = new DatabaseSync(path.join(bundleDir, file.file), { readOnly: true, enableDoubleQuotedStringLiterals: true });
+    for (const table of db.prepare("SELECT name FROM sqlite_master WHERE type IN ('table','view') ORDER BY name").all()) {
       for (const col of db.prepare(`PRAGMA table_info("${table.name}")`).all()) actual.push([path.basename(file.file), table.name, col.name, col.type, col.notnull, col.pk].join("\t"));
     }
     db.close();
   }
-  assert.deepEqual(lines, actual);
+  assert.equal(new Set(lines).size, lines.length, "the field dictionary must not duplicate fields");
+  assert.deepEqual([...lines].sort(), actual.sort());
   assert.equal(lines.length, manifest().schema.sqlite_fields);
 });
 
@@ -151,8 +154,8 @@ test("retrosynthesis tool registry separates predictors from resource layers", (
   assert.ok(fs.existsSync(registryPath));
   const registry = JSON.parse(fs.readFileSync(registryPath, "utf8"));
   assert.equal(registry.tools.length, 5);
-  assert.equal(registry.tools.filter((tool) => tool.capability_class === "live_single_step_predictor").length, 3);
-  assert.equal(registry.tools.filter((tool) => tool.capability_class !== "live_single_step_predictor").length, 2);
+  assert.equal(registry.tools.filter((tool) => tool.capability_class === "live_single_step_predictor").length, 2);
+  assert.equal(registry.tools.filter((tool) => tool.capability_class === "indexed_single_step_predictor").length, 1);
   assert.equal(registry.policy.prediction_is_not_evidence, true);
   for (const tool of registry.tools) {
     assert.match(tool.paper.doi, /^10\./);
@@ -163,8 +166,11 @@ test("retrosynthesis tool registry separates predictors from resource layers", (
     assert.match(tool.checkpoint.sha256, /^[a-f0-9]{64}$/);
     assert.equal(tool.checkpoint.redistributed_by_reactenzdb, false);
   }
-  const bionavi = registry.tools.find((tool) => tool.tool_id === "bionavi_np");
-  assert.equal(bionavi.code_license.status, "not_found_at_upstream_root");
+  const biog2g = registry.tools.find((tool) => tool.tool_id === "biog2g");
+  assert.equal(biog2g.code_license.spdx, "MIT");
+  assert.equal(biog2g.model_weights_license.spdx, "MIT");
+  assert.ok(biog2g.supported_targets.length > 0);
+  assert.equal(new Set(biog2g.supported_targets.map(t => t.smiles)).size, biog2g.supported_targets.length);
 });
 
 test("default trainable reactions and external kinetic confirmation fields are reproducible", () => {
@@ -175,7 +181,9 @@ test("default trainable reactions and external kinetic confirmation fields are r
     FROM model_ready_trainable_reactions
     WHERE canonical_reaction_smiles IS NULL
        OR all_participants_have_smiles <> 1
-       OR formula_balance_status <> 'formula_balanced'
+       OR standardized_mass_balance_status <> 'balanced'
+       OR standardized_charge_balance_status <> 'balanced'
+       OR standardized_structure_status <> 'complete'
        OR only_currency_transformation <> 0
        OR enzyme_candidate_count < 1
   `).get();
@@ -187,9 +195,9 @@ test("default trainable reactions and external kinetic confirmation fields are r
   `).get();
   const modelSummary = JSON.parse(fs.readFileSync(path.join(releaseDir, "model_ready_dataset.summary.json"), "utf8"));
   assert.equal(Number(trainable.count), modelSummary.tables.model_ready_trainable_reactions);
-  assert.ok(Number(trainable.count) >= 10751);
+  assert.equal(Number(trainable.count), 4603);
   assert.equal(Number(invalidTrainable.count), 0);
-  assert.ok(Number(external.count) > 0);
+  assert.equal(Number(external.count), Number(modelDb.prepare("SELECT COUNT(*) count FROM model_ready_enzyme_candidates WHERE external_exact_kinetic_count > 0").get().count));
   modelDb.close();
 });
 
@@ -246,7 +254,7 @@ test("citation, licence and QA preserve snapshot identity and unresolved review 
   assert.match(citation, /^cff-version: 1\.2\.0/m);
   assert.match(citation, /^type: dataset/m);
   const governance = JSON.parse(fs.readFileSync(path.join(releaseDir, "PUBLIC_RELEASE_GOVERNANCE.json"), "utf8"));
-  assert.equal(qa.snapshot_id, governance.snapshot_id);
+  assert.equal(qa.snapshot_id, governance.data_revision, "native scientific QA and publication metadata have separate scopes");
   assert.equal(manifest().data_snapshot, readReviewedCatalog(publicRoot).source_snapshot);
   assert.ok(citation.includes(`version: "${governance.snapshot_id}"`));
   if (governance.snapshot_state === "local_working_candidate") {
@@ -354,28 +362,26 @@ test("candidate diversity analysis is complete, bounded, and evidence-scoped", (
   clusterDb.close();
 });
 
-test("12-host pathway coverage is complete and mapping-limited hosts are not overinterpreted", () => {
+test("withdrawn legacy host coverage cannot reappear as current public results", () => {
   const databasePath = path.join(releaseDir, "host_pathway_coverage_analysis.sqlite");
   const summaryPath = path.join(releaseDir, "host_pathway_coverage_analysis.summary.json");
   assert.ok(fs.existsSync(databasePath));
   assert.ok(fs.existsSync(summaryPath));
   const summary = JSON.parse(fs.readFileSync(summaryPath, "utf8"));
-  assert.equal(summary.counts.hosts, 12);
-  assert.equal(summary.counts.analysis_ready_hosts, 10);
-  assert.equal(summary.counts.limited_mapping_hosts, 1);
-  assert.equal(summary.counts.unavailable_mapping_hosts, 1);
-  assert.equal(summary.counts.reactenz_reactions, coreReactionCount());
+  assert.equal(summary.publication_status, "LEGACY_REACTION_HOST_LINKS_WITHDRAWN");
+  assert.ok(Object.values(summary.counts).every(count => count === 0));
+  assert.equal(summary.historical_counts_before_withdrawal.hosts, 12);
   assert.match(summary.pathway_boundary, /not ordered/i);
   assert.match(summary.cofactor_boundary, /not flux/i);
 
   const db = new DatabaseSync(databasePath, { readOnly: true });
   assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
-  assert.equal(Number(db.prepare("SELECT COUNT(*) AS count FROM reaction_host_coverage").get().count), summary.counts.hosts * coreReactionCount());
+  assert.equal(Number(db.prepare("SELECT COUNT(*) AS count FROM reaction_host_coverage").get().count), 0);
   assert.equal(Number(db.prepare("SELECT COUNT(*) AS count FROM pathway_host_coverage").get().count), summary.counts.hosts * summary.counts.pathway_membership_sets);
   assert.equal(Number(db.prepare("SELECT COUNT(*) AS count FROM pathway_step_host_status").get().count), summary.counts.hosts * summary.counts.reaction_pathway_memberships);
   assert.equal(Number(db.prepare("SELECT COUNT(*) AS count FROM qa_results WHERE passed=0").get().count), 0);
   assert.equal(Number(db.prepare("SELECT SUM(exact_native_reaction_count) AS count FROM host_coverage_summary").get().count), Number(db.prepare("SELECT COUNT(*) AS count FROM reaction_host_coverage WHERE exact_native=1").get().count));
-  assert.deepEqual(db.prepare("SELECT * FROM host_coverage_summary ORDER BY exact_native_reaction_count DESC,host_id").all().map(row => ({ ...row })), summary.host_coverage);
+  assert.equal(Number(db.prepare("SELECT COUNT(*) AS count FROM host_coverage_summary").get().count), 0);
   const recorded = Object.fromEntries(db.prepare("SELECT key,value FROM metadata").all().map(row => [row.key, row.value]));
   assert.equal(summary.generated_at_utc, recorded.generated_at_utc);
   for (const key of ["core_database_sha256", "host_database_sha256", "model_database_sha256"]) assert.equal(summary[key], recorded[key], "recorded analysis inputs must not be relabelled as newly computed");

@@ -1,3 +1,4 @@
+import { publicRecordValues } from "@/lib/publicRecordValues";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -51,23 +52,19 @@ export default async function OrganismDetailPage({ params }: PageProps) {
   if (!organism) notFound();
 
   const reactions = searchReactions({
-    organism: organism.organism,
-    complete: false,
-    exactContext: true,
+    organismId: organism.reactenz_organism_id,
     skipTotal: true,
     limit: 30,
   });
   const enzymes = searchEnzymes({
-    organism: organism.organism,
-    sequenceOnly: false,
-    exactContext: true,
+    organismId: organism.reactenz_organism_id,
     skipTotal: true,
     limit: 30,
   });
-  const records = getOrganismRecords(organism.organism, 50);
+  const records = publicRecordValues(getOrganismRecords(organism.organism, 50));
   const chassis = getOrganismChassis(organism.organism, 30);
-  const provenance = getOrganismProvenanceProfile(organism.organism);
-  const experimentalExpression = getExpressionEvidenceForOrganism(organism.organism, 12);
+  const provenance = publicRecordValues(getOrganismProvenanceProfile(organism.organism));
+  const experimentalExpression = publicRecordValues(getExpressionEvidenceForOrganism(organism.organism, 12));
   const structureCoverage = organism.enzyme_count
     ? Math.round(((organism.structured_enzyme_count ?? 0) / organism.enzyme_count) * 100)
     : 0;
@@ -113,7 +110,13 @@ export default async function OrganismDetailPage({ params }: PageProps) {
 
           <Section id="enzymes" title="Enzymes From This Source Organism">
             <p className="mb-4 text-sm leading-7 text-muted">
-              Enzyme records carrying this source-organism provenance. Open an enzyme to inspect sequence, identifiers, associated reactions, structures, kinetics, and annotation context.
+              Enzymes linked to this source organism in reaction–enzyme association records. The source label on an individual enzyme record can differ. Open an enzyme to inspect sequence, identifiers, associated reactions, structures, kinetics, and annotation context.
+            </p>
+            <p className="mb-3 text-sm text-muted">
+              Showing {enzymes.length.toLocaleString()} of {organism.enzyme_count.toLocaleString()} enzymes.{" "}
+              {enzymes.length < organism.enzyme_count && (
+                <Link className="font-semibold text-primary hover:underline" href={`/enzymes?organismId=${organism.reactenz_organism_id}`}>View all enzymes</Link>
+              )}
             </p>
             <EnzymeTable enzymes={enzymes} tableId="organism-enzymes-table" />
           </Section>
@@ -121,6 +124,12 @@ export default async function OrganismDetailPage({ params }: PageProps) {
           <Section id="reactions" title="Associated Reactions">
             <p className="mb-4 text-sm leading-7 text-muted">
               Reactions associated with enzymes from this biological source. Open a reaction to inspect compounds, external identifiers, kinetics, and candidate enzymes.
+            </p>
+            <p className="mb-3 text-sm text-muted">
+              Showing {reactions.length.toLocaleString()} of {organism.reaction_count.toLocaleString()} reactions.{" "}
+              {reactions.length < organism.reaction_count && (
+                <Link className="font-semibold text-primary hover:underline" href={`/reactions?organismId=${organism.reactenz_organism_id}`}>View all reactions</Link>
+              )}
             </p>
             <ReactionTable reactions={reactions} tableId="organism-reactions-table" />
           </Section>
@@ -176,10 +185,10 @@ export default async function OrganismDetailPage({ params }: PageProps) {
 
           <Section id="links" title="Related Views">
             <div className="flex flex-wrap gap-3">
-              <Link className="rounded-xl bg-primary px-4 py-3 font-semibold text-white" href={`/reactions?organism=${encodeURIComponent(organism.organism)}&complete=false`}>
+              <Link className="rounded-xl bg-primary px-4 py-3 font-semibold text-white" href={`/reactions?organismId=${organism.reactenz_organism_id}`}>
                 Browse all reactions
               </Link>
-              <Link className="rounded-xl border border-primary px-4 py-3 font-semibold text-primary" href={`/enzymes?organism=${encodeURIComponent(organism.organism)}&sequence=false`}>
+              <Link className="rounded-xl border border-primary px-4 py-3 font-semibold text-primary" href={`/enzymes?organismId=${organism.reactenz_organism_id}`}>
                 Browse all enzymes
               </Link>
             </div>

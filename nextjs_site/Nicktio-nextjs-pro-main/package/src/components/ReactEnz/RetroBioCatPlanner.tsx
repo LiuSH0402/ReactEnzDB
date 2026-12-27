@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { FormEvent, useState } from "react";
 import ReactionMatchPanel, { type MappingResponse } from "@/components/ReactEnz/ReactionMatchPanel";
 import { StructureSearchField } from "@/components/ReactEnz/StructureSearchField";
-import { transformationSearchHref } from "@/lib/transformationSearch";
+import { EndMaterialDiagrams, ReactionDiagram } from "./MoleculeDiagram";
 
 type RouteStep = {
   reaction: string;
@@ -92,7 +91,7 @@ export default function RetroBioCatPlanner() {
     <section className="overflow-hidden rounded-[28px] border border-border bg-white shadow-sm dark:border-dark_border dark:bg-darkmode">
       <div className="border-b border-border bg-[linear-gradient(105deg,rgba(23,196,167,0.12),rgba(47,115,242,0.08))] px-6 py-6 dark:border-dark_border">
         <p className="reactenz-eyebrow">Rule-based pathway planning</p>
-        <h2 className="reactenz-api-example-title mt-2 text-midnight_text dark:text-white">Bounded 1–3 step rule network</h2>
+        <h2 className="reactenz-api-example-title mt-2 text-midnight_text dark:text-white">Bounded 1–5 step rule network</h2>
         <p className="mt-2 max-w-4xl text-sm leading-6 text-muted dark:text-white/60">
           Apply the source-attributed RetroBioCat reaction rules, rank bounded multi-step routes, and report suggested enzyme classes, cofactors, and purchasable end materials.
         </p>
@@ -100,11 +99,12 @@ export default function RetroBioCatPlanner() {
 
       <form className="grid gap-5 p-6" onSubmit={submit}>
         <StructureSearchField
+          allowImageRecognition
           compact
           label="Target molecule"
           maxLength={2000}
           onChange={setTarget}
-          placeholder="SMILES, or draw / load a structure"
+          placeholder="SMILES, or draw / upload a structure"
           replaceOnApply
           rows={5}
           value={target}
@@ -113,7 +113,7 @@ export default function RetroBioCatPlanner() {
           <label className="text-sm font-bold text-midnight_text dark:text-white">
             Maximum steps
             <select className="ml-3 rounded-lg border border-border bg-white px-3 py-2 dark:border-dark_border dark:bg-darkmode" onChange={(event) => setSteps(Number(event.target.value))} value={steps}>
-              {[1, 2, 3].map((value) => <option key={value} value={value}>{value}</option>)}
+              {[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value}</option>)}
             </select>
           </label>
           <label className="text-sm font-bold text-midnight_text dark:text-white">
@@ -126,7 +126,7 @@ export default function RetroBioCatPlanner() {
             {running ? "Queued or planning..." : "Plan with RetroBioCat"}
           </button>
         </div>
-        <p className="text-xs leading-5 text-muted dark:text-white/50">Planning is limited to three steps and a bounded reaction network. It shares the server CPU queue with the single-step predictors.</p>
+        <p className="text-xs leading-5 text-muted dark:text-white/50">Search up to five steps in a bounded network; shorter routes may be returned. Jobs share the server CPU queue.</p>
       </form>
 
       {error ? <div className="mx-6 mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</div> : null}
@@ -148,7 +148,7 @@ export default function RetroBioCatPlanner() {
                   <h4 className="text-lg font-black">Route #{pathway.rank}</h4>
                   <span className="text-xs font-bold text-muted">{pathway.steps.length} enzyme step{pathway.steps.length === 1 ? "" : "s"} · purchasable score {pathway.scores.starting_material.toFixed(2)}</span>
                 </div>
-                <p className="mt-2 break-all rounded-xl bg-hero-bg px-3 py-2 font-mono text-xs text-muted dark:bg-dark_b">End materials: {pathway.end_materials.join(" + ")}</p>
+                <EndMaterialDiagrams smiles={pathway.end_materials} />
                 <ol className="mt-3 space-y-3">
                   {pathway.steps.map((step, index) => {
                     const substrates = step.substrate_smiles.filter(Boolean).join(".");
@@ -158,18 +158,15 @@ export default function RetroBioCatPlanner() {
                     return (
                       <li className="grid gap-2 rounded-xl border border-border px-4 py-3 text-sm dark:border-dark_border md:grid-cols-[42px_minmax(0,1fr)]" key={`${step.reaction}-${index}`}>
                         <span className="font-mono font-black text-primary">{index + 1}</span>
-                        <div>
+                        <div className="min-w-0">
                           <p className="font-black text-midnight_text dark:text-white">{step.reaction} · {step.selected_enzyme || "enzyme unspecified"}</p>
-                          <p className="mt-1 break-all font-mono text-xs leading-5 text-muted">{step.substrate_smiles.join(" + ")} → {step.product_smiles}</p>
+                          <ReactionDiagram substrates={step.substrate_smiles} product={product} />
                           <p className="mt-1 text-xs text-muted">RetroBioCat enzyme classes, not ReactEnzDB enzyme records: {step.possible_enzymes.join(", ") || "not recorded"}</p>
                           {canMatch ? (
                             <div className="mt-2 flex flex-wrap gap-2">
                               <button className="rounded-lg bg-primary px-3 py-1.5 text-xs font-black text-white disabled:cursor-wait disabled:opacity-60" disabled={mappingKey !== null} onClick={() => void matchStep(key, substrates, product)} type="button">
                                 {mappingKey === key ? "Matching..." : "Match in ReactEnzDB"}
                               </button>
-                              <Link className="rounded-lg bg-primary px-3 py-1.5 text-xs font-black text-white hover:bg-primary/90" href={transformationSearchHref({ substrates, products: product })}>
-                                Open in Search
-                              </Link>
                             </div>
                           ) : null}
                           {mapping?.key === key ? <ReactionMatchPanel mapping={mapping.data} /> : null}

@@ -1,5 +1,6 @@
+import { getKineticSelectionCounts } from "@/lib/kineticsSankey";
 import { apiError, apiJson, listPaging, requestUrl, textParam } from "@/lib/reactenzdb-api";
-import { searchEnzymesPage } from "@/lib/reactenzdb";
+import { browseDefaultSort, searchEnzymesPage } from "@/lib/reactenzdb";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -11,12 +12,16 @@ export async function GET(request: Request) {
     const sequence = textParam(url.searchParams, "sequence") ?? "all";
     const result = searchEnzymesPage({
       q: textParam(url.searchParams, "q"),
+      kineticType: textParam(url.searchParams, "kineticType"),
+      kineticSource: textParam(url.searchParams, "kineticSource"),
       sequenceOnly: textParam(url.searchParams, "sequence") === "true",
       sequence,
+      organismId: textParam(url.searchParams, "organismId"),
+      chassisId: textParam(url.searchParams, "chassisId"),
       organism: textParam(url.searchParams, "organism"),
       reactionId: textParam(url.searchParams, "reactionId"),
       chassis: textParam(url.searchParams, "chassis"),
-      sort: textParam(url.searchParams, "sort") ?? "completeness",
+      sort: textParam(url.searchParams, "sort") ?? browseDefaultSort.enzymes,
       dir: textParam(url.searchParams, "dir") ?? "desc",
       gene: textParam(url.searchParams, "gene"),
       taxonomy: textParam(url.searchParams, "taxonomy"),
@@ -32,6 +37,19 @@ export async function GET(request: Request) {
       hasCatalyticSiteSupport: textParam(url.searchParams, "hasCatalyticSiteSupport") ?? "all",
       minStructureConfidenceScore: textParam(url.searchParams, "minStructureConfidenceScore"),
       minEvidenceScore: textParam(url.searchParams, "minEvidenceScore"),
+      proteinId: textParam(url.searchParams, "proteinId"),
+      uniprot: textParam(url.searchParams, "uniprot"),
+      maxReactions: textParam(url.searchParams, "maxReactions"),
+      minPdb: textParam(url.searchParams, "minPdb"),
+      maxPdb: textParam(url.searchParams, "maxPdb"),
+      minAlphaFold: textParam(url.searchParams, "minAlphaFold"),
+      maxAlphaFold: textParam(url.searchParams, "maxAlphaFold"),
+      minKinetics: textParam(url.searchParams, "minKinetics"),
+      maxKinetics: textParam(url.searchParams, "maxKinetics"),
+      minChassis: textParam(url.searchParams, "minChassis"),
+      maxChassis: textParam(url.searchParams, "maxChassis"),
+      maxEvidenceScore: textParam(url.searchParams, "maxEvidenceScore"),
+      maxStructureConfidenceScore: textParam(url.searchParams, "maxStructureConfidenceScore"),
       page,
       limit: pageSize,
     });
@@ -41,6 +59,7 @@ export async function GET(request: Request) {
       pageSize: result.pageSize,
       total: result.total,
       totalPages: result.totalPages,
+      ...((textParam(url.searchParams,"kineticType") || textParam(url.searchParams,"kineticSource")) ? { kinetic_selection: { ...getKineticSelectionCounts(textParam(url.searchParams,"kineticType"),textParam(url.searchParams,"kineticSource")), scope:"Kinetic chart filters only; additional enzyme filters are applied separately." } } : {}),
       example_detail: result.rows[0] ? `/api/reactenzdb/enzymes/${result.rows[0].reactenz_enzyme_id}` : null,
     });
   } catch (error) {

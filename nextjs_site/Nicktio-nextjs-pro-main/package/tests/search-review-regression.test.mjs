@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { structureResultsHref } from "../src/lib/transformationSearch.ts";
 import { installKeggPublicProjection } from "../src/lib/keggAccessPolicy.ts";
 
-const python = process.env.REACTENZDB_PYTHON || "python";
+const python = process.env.REACTENZDB_PYTHON || "D:\\Anaconda\\envs\\ReactEnzDB\\python.exe";
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), "reactenz-search-review-"));
 const file = path.join(folder, "fixture.sqlite");
 const db = new DatabaseSync(file);
@@ -59,8 +59,8 @@ test("structure pagination preserves the same population with no duplicate rows"
   assert.equal(url.searchParams.get("page"), "2");
 });
 
-test("downloaded kinetic source summary equals the source-filtered repaired database", { skip: process.env.REACTENZDB_TEST_RELEASE !== "1" }, () => {
-  const release = path.resolve(process.env.REACTENZDB_RELEASE_DIR || path.resolve(process.cwd(), "../../../web_release"), "reactenzdb_web.db");
+test("downloaded kinetic source summary equals the source-filtered repaired database", () => {
+  const release = path.resolve(process.cwd(), "../../../web_release/reactenzdb_web.db");
   const database = new DatabaseSync(release, { readOnly: true });
   installKeggPublicProjection(database);
   const expected = database.prepare("SELECT COALESCE(NULLIF(lower(trim(source_db)), ''), 'unknown') label, COUNT(*) count FROM web_kinetics GROUP BY 1 ORDER BY count DESC, label").all().map(row => ({ ...row }));

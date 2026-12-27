@@ -39,8 +39,8 @@ function afViewerUrl(accession: string) {
 }
 
 function structureItems(pdb: PdbRow[], alphafold: AlphaFoldRow[]): StructureItem[] {
-  const experimental = pdb.map((item) => ({
-    id: `pdb-${item.pdb_id}-${item.chain_id ?? "all"}`,
+  const experimental = pdb.map((item, index) => ({
+    id: `pdb-${item.pdb_id}-${item.chain_id ?? "all"}-${index}`,
     kind: "pdb" as const,
     label: item.pdb_id,
     subtitle: [
@@ -48,7 +48,7 @@ function structureItems(pdb: PdbRow[], alphafold: AlphaFoldRow[]): StructureItem
       item.experimental_method,
       item.resolution ? `${item.resolution} A` : null,
     ].filter(Boolean).join(" | "),
-    confidence: item.coverage ? `coverage ${Math.round(item.coverage)}%` : "coverage not reported",
+    confidence: item.coverage != null && Number.isFinite(item.coverage) ? `coverage ${Math.round(item.coverage * 100)}%` : "coverage not reported",
     viewerUrl: pdbViewerUrl(item.pdb_id),
     rcsbUrl: `https://www.rcsb.org/structure/${item.pdb_id}`,
     cifUrl: `https://files.rcsb.org/download/${item.pdb_id}.cif`,
@@ -78,6 +78,7 @@ function structureItems(pdb: PdbRow[], alphafold: AlphaFoldRow[]): StructureItem
 export default function StructureViewer({ pdb, alphafold }: { pdb: PdbRow[]; alphafold: AlphaFoldRow[] }) {
   const items = structureItems(pdb, alphafold);
   const [selectedId, setSelectedId] = useState(items[0]?.id ?? "");
+  const [showViewer, setShowViewer] = useState(false);
   const selected = items.find((item) => item.id === selectedId) ?? items[0];
 
   if (!selected) {
@@ -90,7 +91,7 @@ export default function StructureViewer({ pdb, alphafold }: { pdb: PdbRow[]; alp
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
             <h3 className="text-20">Structure entries</h3>
-            <p className="mt-1 text-sm text-muted">{pdb.length} experimental; {alphafold.length} predicted</p>
+            <p className="mt-1 text-sm text-muted">{new Set(pdb.map(item => item.pdb_id)).size} distinct PDB entries · {pdb.length} PDB mapping rows · {alphafold.length} AlphaFold mapping rows</p>
           </div>
         </div>
         <div className="max-h-[640px] space-y-3 overflow-auto pr-1">
@@ -100,6 +101,7 @@ export default function StructureViewer({ pdb, alphafold }: { pdb: PdbRow[]; alp
               <button
                 key={item.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setSelectedId(item.id)}
                 className={`w-full rounded-2xl border p-4 text-left transition ${
                   active
@@ -153,14 +155,22 @@ export default function StructureViewer({ pdb, alphafold }: { pdb: PdbRow[]; alp
             ) : null}
           </div>
         </div>
-        <iframe
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
+          <button type="button" aria-expanded={showViewer} onClick={() => setShowViewer(visible => !visible)}
+            className="min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">
+            {showViewer ? "Hide 3D viewer" : "Load 3D viewer"}
+          </button>
+          <a className="text-sm font-semibold text-primary underline" href={selected.viewerUrl} target="_blank" rel="noreferrer">
+            Open Mol* in a new tab
+          </a>
+        </div>
+        {showViewer ? <iframe
           key={selected.id}
           src={selected.viewerUrl}
           title={`${selected.label} 3D structure viewer`}
-          className="h-[640px] w-full bg-white"
-          loading="lazy"
+          className="h-[min(640px,72dvh)] w-full bg-white"
           allow="fullscreen"
-        />
+        /> : null}
         {selected.kind === "alphafold" && selected.paeImageUrl ? (
           <div className="border-t border-border p-4 text-sm dark:border-dark_border">
             <a className="font-semibold text-primary hover:underline" href={selected.paeImageUrl} target="_blank" rel="noreferrer">

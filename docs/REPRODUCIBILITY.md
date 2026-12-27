@@ -1,4 +1,8 @@
-# Reproducibility and evaluation
+# Reproduction scope
+
+Start with the [paper audit](../reproducibility/README.md). It uses the public 1.0 release and the stored Table S5 case. The historical replay below is a separate developer evaluation. Its saved results and the older HTTP and replay reports in this directory predate the paper update.
+
+## Legacy evaluation
 
 The repository supports source installation/build checks and replay of saved development queries with compatible runtime data. A complete reconstruction from original source resources also requires the historical inputs and curation decisions described in [Processing](PROCESSING.md).
 

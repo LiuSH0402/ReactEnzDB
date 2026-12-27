@@ -1,3 +1,5 @@
+import { publicRecordValues } from "@/lib/publicRecordValues";
+import { publicProteinAccession } from "@/lib/publicProteinAccession";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ParentBackLink } from "@/components/ReactEnz/ParentBackLink";
@@ -31,7 +33,7 @@ export default async function LocalEvidenceBoard({ searchParams }: Props) {
   const kinetics = reaction ? getReactionKinetics(reaction.reaction_id, 250) : [];
   const kineticsByEnzyme = new Map<string, typeof kinetics>();
   for (const row of kinetics) if (row.biopart_id) kineticsByEnzyme.set(row.biopart_id, [...(kineticsByEnzyme.get(row.biopart_id) ?? []), row]);
-  const details = (board?.representatives ?? []).map((row) => ({
+  const details = publicRecordValues((board?.representatives ?? []).map((row) => ({
     ...row,
     flags: board?.flags.get(row.biopart_id),
     domains: getEnzymeProteinDomains(row.biopart_id, 20),
@@ -41,7 +43,7 @@ export default async function LocalEvidenceBoard({ searchParams }: Props) {
     pdb: getPdbMappings(row.biopart_id).slice(0, 1),
     alphafold: getAlphaFoldMappings(row.biopart_id).slice(0, 1),
     kinetics: (kineticsByEnzyme.get(row.biopart_id) ?? []).slice(0, 3),
-  }));
+  })));
   const urlFor = (next: EvidenceLevel) => `/tools/pathway-host-context/evidence?reactionId=${encodeURIComponent(publicId)}${host ? `&releaseId=${encodeURIComponent(host.release_id)}` : ""}&level=${next}`;
   const pageUrl = (next: number) => `${urlFor(level)}&page=${next}`;
   return <main className="reactenz-container reactenz-page">
@@ -55,7 +57,7 @@ export default async function LocalEvidenceBoard({ searchParams }: Props) {
       <div className="mt-7 border-y border-border py-5 text-sm dark:border-dark_border">
         <Link className="font-bold text-primary" href={`/reactions/${encodeURIComponent(publicId)}`}>Reaction {publicId} →</Link>
         <span className="mx-3 text-muted">|</span>
-        {host ? <span><strong>{host.scientific_name} · {host.strain}</strong> / {host.model_name} · fixed release <code>{host.release_id}</code></span> : <span className="text-muted">No host release selected; evidence is reaction-specific only.</span>}
+        {host ? <span><strong>{host.scientific_name} · {host.strain}</strong> / {host.model_name} · {host.version_ref}</span> : <span className="text-muted">No host release selected; evidence is reaction-specific only.</span>}
         {host ? <p className="mt-2 text-xs text-muted">Unreviewed model mapping: <strong>{mapping?.mapping_status ?? "NO_MATRIX_ROW"}</strong>. This is a fixed-model record, not biological absence or candidate–host compatibility.</p> : null}
       </div>
       <div className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
@@ -78,7 +80,7 @@ export default async function LocalEvidenceBoard({ searchParams }: Props) {
         </div>
         <div className="mt-4 grid gap-x-8 gap-y-3 text-sm leading-6 md:grid-cols-2 xl:grid-cols-3">
           <Evidence label="Reaction identity" value={`${row.is_known_active ? "strict known-active" : "association; exact catalytic evidence not established"} · ${row.best_evidence_class?.replaceAll("_", " ") ?? "class unavailable"} · rank ${row.best_evidence_rank ?? "unknown"}`} note={`${row.catalytic_assertion_count} catalytic assertions; ${row.reaction_exact_external_count} exact external checks; source ${row.flags?.source_db || "not recorded"}; link evidence ${row.flags?.evidence_level || "not recorded"}`} />
-          <Evidence label="Sequence" value={row.sequence_length > 0 ? `${row.sequence_length} aa${row.protein_id ? ` · ${row.protein_id}` : ""}` : "unavailable"} note="Open enzyme detail for sequence and UniProt mapping provenance." />
+          <Evidence label="Sequence" value={row.sequence_length > 0 ? `${row.sequence_length} aa${publicProteinAccession(row.protein_id) ? ` · ${row.protein_id}` : ""}` : "unavailable"} note="Open enzyme detail for sequence and UniProt mapping provenance." />
           <Evidence label="Family" value={`Pfam ${row.domains.filter((item) => item.annotation_db === "Pfam").map((item) => item.entry_id).slice(0, 3).join(", ") || "not recorded"}; InterPro ${row.domains.filter((item) => item.annotation_db === "InterPro").map((item) => item.entry_id).slice(0, 3).join(", ") || "not recorded"}`} />
           <Evidence label="Structure" value={`${row.pdb_count} PDB entries · ${row.alphafold_count} AlphaFold models`} note={`${row.pdb[0] ? `PDB ${row.pdb[0].pdb_id} (${row.pdb[0].experimental_method || "method unspecified"})` : "No PDB example"}; ${row.alphafold[0] ? `AlphaFold ${row.alphafold[0].model_entity_id || "predicted model"}` : "no AlphaFold model"}`} />
           <Evidence label="Catalytic sites" value={`${row.active_site_count} site annotations · ${row.mcsa_count} M-CSA links`} note={row.sites[0] ? `${row.sites[0].feature_type} ${row.sites[0].position_start ?? "?"}; coordinate status ${row.sites[0].coordinate_status ?? "not recorded"}` : row.mcsa[0] ? `M-CSA ${row.mcsa[0].mcsa_id}; mapping type ${row.mcsa[0].match_type}` : "No site detail recorded"} />

@@ -1,4 +1,10 @@
-# Data sources
+# Data sources for ReactEnzDB 1.0
+
+The [source register](../reproducibility/supplementary_tables/S1A_sources.tsv) reproduces the identifiers and source URLs in Table S1A. Missing release identifiers remain unspecified. The [model roster](../reproducibility/supplementary_tables/S3_models.tsv) identifies each of the 30 versions and links to its source.
+
+The data cutoff for the main counts is 30 November 2026. Field exclusions for expression candidates are dated 19 December 2026. The stored case was checked on 5 December. Exact revisions and dates are in the [version manifest](../data/RELEASE_IDENTITY.json).
+
+## Resource roles
 
 ReactEnzDB organizes information from biochemical resources and the primary literature. Source annotations and experimental findings retain their original attribution. Resource versions, record-level mappings and redistribution scope are defined by the corresponding inputs and release metadata.
 

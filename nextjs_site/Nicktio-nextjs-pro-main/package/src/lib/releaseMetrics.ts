@@ -6,14 +6,14 @@ export const CORE_RELEASE_METRIC_DEFINITIONS = [
   { key: "enzymes", label: "Enzymes" },
   { key: "source_organisms", label: "Source Organisms" },
   { key: "chassis_labels", label: "Chassis Annotations" },
-  { key: "kinetics", label: "Kinetic records" },
+  { key: "kinetic_source_annotations", label: "Kinetic source annotations" },
 ] as const;
 
 export const PUBLIC_HERO_METRIC_DEFINITIONS = [
   { key: "reactions", label: "Reactions" },
   { key: "enzymes", label: "Enzymes" },
   { key: "source_organisms", label: "Source Organisms" },
-  { key: "kinetics", label: "Kinetic records" },
+  { key: "kinetic_source_annotations", label: "Kinetic source annotations" },
 ] as const;
 
 export type CoreReleaseMetricKey = (typeof CORE_RELEASE_METRIC_DEFINITIONS)[number]["key"];
@@ -38,3 +38,5 @@ export function getPublicHeroMetrics(stats: StatMap, hostCount = 0) {
 export function coreReleaseMetricMap(stats: StatMap) {
   return new Map(getCoreReleaseMetrics(stats).map((metric) => [metric.key, metric]));
 }
+
+export const publishedHostMatchSummary = "The current release includes 5,474 published reaction–model matches covering 897 reactions and 24 models.";

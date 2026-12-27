@@ -1,10 +1,11 @@
+import { apiRecordValues } from "@/lib/apiRecordValues";
 import { keggAccessPolicy } from "./keggSourcePolicy.mjs";
 
 export type IncludeSet = Set<string>;
 
-export function apiJson(data: unknown, meta: Record<string, unknown> = {}, status = 200): Response {
+export async function apiJson(data: unknown, meta: Record<string, unknown> = {}, status = 200): Promise<Response> {
   return Response.json(
-    {
+    await apiRecordValues({
       meta: {
         api_version: "2026.09.1",
         kegg_access_policy: keggAccessPolicy,
@@ -12,10 +13,10 @@ export function apiJson(data: unknown, meta: Record<string, unknown> = {}, statu
         license_note:
           "ReactEnzDB-added curation and derived summary tables are released as documented on the Downloads page; source database terms remain applicable.",
         ...meta,
-        ...(meta.export_xls ? { export_xls: null, export_status: "WITHHELD_PENDING_SOURCE_SEPARATION" } : {}),
+        ...(meta.export_xls ? { export_xls: `${meta.export_xls}&format=xml`, export_status: "available" } : {}),
       },
       data,
-    },
+    }),
     {
       status,
       headers: {
@@ -25,15 +26,15 @@ export function apiJson(data: unknown, meta: Record<string, unknown> = {}, statu
   );
 }
 
-export function apiError(message: string, status = 400, details?: Record<string, unknown>): Response {
+export async function apiError(message: string, status = 400, details?: Record<string, unknown>): Promise<Response> {
   return Response.json(
-    {
+    await apiRecordValues({
       error: {
         message,
         status,
         ...details,
       },
-    },
+    }),
     {
       status,
       headers: {

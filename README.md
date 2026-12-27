@@ -1,78 +1,59 @@
-# ReactEnzDB
+# ReactEnzDB 1.0
 
-ReactEnzDB is a reaction-centered database that connects biochemical reactions with candidate enzymes, kinetic information and supporting evidence. Its web interface supports reaction searches and links outputs from prediction and pathway-planning tools to enzyme and evidence records.
+ReactEnzDB is a database for bioretrosynthesis. Users can start with an enzyme, a substrate–product pair or a route proposed by a planning tool to find reference reactions and candidate enzymes. ReactEnzDB integrates five planning and search tools and provides 89,840 kinetic parameter records and expression data from 2,987 publications.
 
-**Website:** [ReactEnzDB](http://reactenzdb.lin-group.cn/)
+[Website](http://reactenzdb.lin-group.cn/) · [Downloads](http://reactenzdb.lin-group.cn/downloads) · [API](http://reactenzdb.lin-group.cn/documentation/api) · [Help](http://reactenzdb.lin-group.cn/help)
 
-The current data release contains 23,598 reaction records, 155,428 enzyme records, 249,032 reaction–enzyme associations and 23,634 reaction-linked kinetic records.
+[![Figure 1. ReactEnzDB links 23,598 reactions and 159,987 enzyme records through 249,032 associations. The panels show data coverage, a comparison of 10 resources, and a search from substrates and products to enzyme evidence and host model matches.](docs/figures/Figure_1.png)](docs/figures/Figure_1.png)
 
-## Repository contents
+**Figure 1. Overview of ReactEnzDB 1.0.** Database content, data types across ten resources and web tools for bioretrosynthesis. [View full resolution](docs/figures/Figure_1.png)
 
-| Directory | Contents |
-| --- | --- |
-| `nextjs_site/Nicktio-nextjs-pro-main/package/` | Web interface, API routes, reaction matching and evidence navigation |
-| `processing/` | Offline parsing, normalization and record matching |
-| `scripts/` | Data processing, evidence construction, export and validation |
-| `predictor_runtime/`, `retrobiocat_runtime/`, `subnetx_runtime/` | ReactEnzDB service adapters for prediction and pathway tools |
-| `experiments/matching/` | Saved development queries, component comparisons and summary scripts |
-| `examples/` | Single-step and multistep examples |
-| `tests/`, `schemas/` | Regression tests and runtime database schemas |
-| `deploy/` | Docker Compose and deployment configuration templates |
+The web interface, API and downloads share the same public identifiers. Substrate assays and expression studies provide distinct evidence about a candidate enzyme. Model direction checks alone cannot establish pathway feasibility.
 
-## Installation
+## Reproduce the paper
 
-Use Node.js 24 or later and Python with RDKit. The validated environment is described in [Validation](docs/VALIDATION.md).
+Run the following command from the repository root with Python 3.10 or later. It checks the supplied comparison matrices and recorded case without any database server.
+
+```bash
+python reproducibility/reproduce.py --out reproduction-output
+```
+
+To recalculate the public database counts, supply the ten compressed tables listed in [inputs.json](reproducibility/inputs.json). The program checks file hashes before reading records.
+
+```bash
+python reproducibility/reproduce.py --tables /path/to/download_bundle/tables --out reproduction-output
+```
+
+[Reproduction guide](reproducibility/README.md) · [Version manifest](data/RELEASE_IDENTITY.json) · [Data sources](docs/DATA_SOURCES.md) · [Validation](docs/VALIDATION.md)
+
+## Build the web application
+
+Use Node.js 24, npm and Python with RDKit. The web client lives under the original template directory. The application build and the database-backed service have different requirements.
 
 ```bash
 python -m pip install -r requirements-web.txt
 cd nextjs_site/Nicktio-nextjs-pro-main/package
 npm ci
-npm run build
+npm run typecheck
 npm run test:unit
+npm run build
 ```
 
-Run the Python tests from the repository root:
+For local development, configure the [runtime inputs](docs/DATA_LAYOUT.md) and copy the site’s `.env.example` to `.env.local` before running `npm run dev`. The public tables support analysis. A full instance also needs runtime databases, model assets and configured services.
 
-```bash
-python -m unittest discover -s tests -v
-```
+## Repository guide
 
-For offline processing, install the additional dependencies in `requirements-processing.txt`.
+| Path | Contents |
+|---|---|
+| `nextjs_site/` | Search, record pages, API, statistics, tool interfaces and downloads |
+| `processing/`, `scripts/` | [Offline processing](docs/PROCESSING.md), normalization and validation |
+| `reproducibility/` | Paper inputs, expected counts, model list, comparison sources and case audit |
+| `predictor_runtime/`, `retrobiocat_runtime/` | [Tool adapters](docs/TOOLS.md) |
+| `image_recognition_runtime/` | Optional image recognition adapter and notices |
+| `deploy/` | [Deployment templates](docs/DEPLOYMENT.md) |
+| `tests/`, `schemas/` | Python tests and reference SQL schemas |
+| `experiments/matching/` | Historical development queries, separate from the paper case |
 
-## Running the website
+## Citation and licensing
 
-Full search and evidence features require compatible runtime databases. See [Data layout](docs/DATA_LAYOUT.md) for the required files and their availability.
-
-Copy `.env.example` to `.env.local` in the website directory and configure the data locations and Python interpreter.
-
-```bash
-# From the repository root
-python scripts/check_runtime_inputs.py --core /path/to/reactenzdb_web.db --evidence /path/to/reactenzdb_evidence_rc.sqlite
-
-cd nextjs_site/Nicktio-nextjs-pro-main/package
-npm run dev
-```
-
-Docker and optional tool services are described in [Deployment](docs/DEPLOYMENT.md) and [Tool integration](docs/TOOLS.md).
-
-## Data processing
-
-Processing starts from local source files and covers chemical normalization, protein identifiers, reaction–enzyme associations, evidence organization and release exports. See [Processing](docs/PROCESSING.md) for inputs and individual commands, and [Data sources](docs/DATA_SOURCES.md) for source attribution.
-
-## Examples and evaluation
-
-[Examples](examples/README.md) include a single-step reaction query and a recorded two-step route. The evaluation scripts replay 61 development queries using saved tool outputs to compare the retained baseline and current matching component.
-
-```bash
-# Configure the runtime inputs described in docs/DATA_LAYOUT.md first
-node experiments/matching/replay.cjs
-python experiments/matching/summarize.py
-```
-
-See [Reproducibility](docs/REPRODUCIBILITY.md) for the evaluation scope and interpretation.
-
-## License
-
-ReactEnzDB-authored code is licensed under the [MIT License](LICENSE), which permits use, modification, redistribution and commercial use, provided the copyright and license notices are retained.
-
-Third-party components retain their respective licenses. Scientific datasets and upstream model resources are not relicensed by this code license. See [Third-party notices](THIRD_PARTY_NOTICES.md).
+See [software citation](CITATION.cff) and [dataset citation](data/CITATION_DATA_SNAPSHOT.cff). ReactEnzDB-authored code is distributed under the [MIT license](LICENSE). Third-party software, models and scientific records retain their respective terms. Consult [third-party notices](THIRD_PARTY_NOTICES.md) before redistribution.

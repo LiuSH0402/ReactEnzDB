@@ -7,7 +7,6 @@ type ListColumnOption = {
 
 export const reactionListColumns: ListColumnOption[] = [
   { id: "reactenz_id", label: "ReactEnzDB ID", group: "Identity" },
-  { id: "internal_id", label: "Internal reaction ID", group: "Identity", defaultVisible: false },
   { id: "equation", label: "Equation", group: "Identity" },
   { id: "direction", label: "Direction", group: "Identity" },
   { id: "ec", label: "EC", group: "Identity", defaultVisible: false },
@@ -32,7 +31,6 @@ export const reactionListColumns: ListColumnOption[] = [
 
 export const enzymeListColumns: ListColumnOption[] = [
   { id: "reactenz_id", label: "ReactEnzDB ID", group: "Identity" },
-  { id: "biopart_id", label: "Biopart ID", group: "Identity", defaultVisible: false },
   { id: "protein_id", label: "Protein ID", group: "Identity", defaultVisible: false },
   { id: "enzyme", label: "Enzyme", group: "Identity" },
   { id: "uniprot", label: "UniProt", group: "Identity" },

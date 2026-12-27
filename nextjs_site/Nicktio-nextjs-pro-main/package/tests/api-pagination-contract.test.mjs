@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { intParam, listPaging } from "../src/lib/reactenzdb-api.ts";
+import { load } from "./load-library.mjs";
+const { intParam, listPaging } = load("../src/lib/reactenzdb-api.ts");
 
 test("list pagination preserves the documented default", () => {
   assert.deepEqual(listPaging(new URLSearchParams()), { page: 1, pageSize: 20 });

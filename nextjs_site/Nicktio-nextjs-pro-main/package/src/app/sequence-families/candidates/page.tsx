@@ -1,3 +1,4 @@
+import AnalysisScope from "@/components/ReactEnz/AnalysisScope";
 import Link from "next/link";
 import type { Metadata } from "next";
 import {
@@ -33,16 +34,16 @@ export default async function CandidateSelectionPage({ searchParams }: Props) {
 
   return (
     <main className="reactenz-container reactenz-page">
-      <section className="relative overflow-hidden rounded-[30px] bg-[#10233f] px-6 py-10 text-white shadow-[0_28px_70px_rgba(16,35,63,0.18)] sm:px-10 lg:px-14 lg:py-14">
+      <section className="reactenz-page-panel relative overflow-hidden rounded-[30px] bg-[#10233f] px-6 py-10 text-white shadow-[0_28px_70px_rgba(16,35,63,0.18)] sm:px-10 lg:px-14 lg:py-14">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_82%_18%,rgba(48,126,255,0.32),transparent_31%),linear-gradient(120deg,transparent_30%,rgba(255,255,255,0.035)_30.5%,transparent_31%)]" />
         <div className="relative grid gap-8 lg:grid-cols-[1fr_360px] lg:items-end">
           <div>
             <p className="text-xs font-black uppercase tracking-[0.22em] text-cyan-300">Reaction-specific candidate workspace</p>
             <h1 className="mt-4 !text-white" style={{ color: "#ffffff" }}>From a crowded enzyme list to an experimental shortlist</h1>
             <p className="mt-4 text-base leading-8 text-slate-200">
-              Select a reaction and build one of five downloadable candidate sets. Every row reports family novelty and its nearest enzyme with exact-reaction catalytic evidence.
+              Select a reaction and build one of five downloadable candidate sets. Inspect family novelty and, where available, the nearest enzyme with catalytic evidence for the same reaction.
             </p>
-            <p className="mt-3 text-sm leading-7 text-slate-300">This selector was rebuilt on 2026-10-16 using all current sequence-bearing reaction–enzyme pairs. Records without a sequence cannot enter sequence comparison; similarity does not establish catalytic activity.</p>
+            <AnalysisScope kind="advanced_selection" inverted />
           </div>
           <div className="border-l border-white/20 pl-5 text-sm leading-6 text-slate-300">
             <div className="font-black text-white">Strict known-active definition</div>
@@ -56,13 +57,13 @@ export default async function CandidateSelectionPage({ searchParams }: Props) {
           <div>
             <p className="reactenz-eyebrow">Step 1</p>
             <h2>Choose a reaction</h2>
-            <p className="mt-2 text-sm leading-6 text-muted">Use a public ReactEnzDB reaction ID (R…) or an internal reaction ID (OENA…).</p>
+            <p className="mt-2 text-sm leading-6 text-muted">Enter a ReactEnzDB reaction ID such as R02074.</p>
           </div>
           <Link href="/sequence-families" className="text-sm font-black text-primary">Browse global sequence families →</Link>
         </div>
         <form className="mt-5 grid gap-3 sm:grid-cols-[minmax(260px,1fr)_150px_auto]">
           <input type="hidden" name="mode" value={mode} />
-          <input name="reactionId" defaultValue={reactionId} placeholder={example?.reactenz_reaction_id ?? "R00001"} className="rounded-xl border border-border bg-white px-4 py-3 text-sm font-bold text-midnight_text outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-dark_border dark:bg-dark_b dark:text-white" />
+          <input name="reactionId" defaultValue={summary?.reactenz_reaction_id ?? reactionId} placeholder={example?.reactenz_reaction_id ?? "R00001"} className="rounded-xl border border-border bg-white px-4 py-3 text-sm font-bold text-midnight_text outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-dark_border dark:bg-dark_b dark:text-white" />
           <select name="limit" defaultValue={String(limit)} className="rounded-xl border border-border bg-white px-4 py-3 text-sm font-bold text-midnight_text dark:border-dark_border dark:bg-dark_b dark:text-white">
             <option value="50">Up to 50</option><option value="100">Up to 100</option><option value="200">Up to 200</option><option value="500">Up to 500</option>
           </select>
@@ -107,7 +108,7 @@ export default async function CandidateSelectionPage({ searchParams }: Props) {
               <h2>{candidateModeLabels[mode]}</h2>
               <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">{candidateModeDescriptions[mode]} Ranked identity and coverage come from Smith–Waterman protein alignment to the nearest strict known-active enzyme for this reaction.</p>
             </div>
-            <a href={`/api/reactenzdb/candidate-set?reactionId=${encodeURIComponent(summary.reactenz_reaction_id)}&mode=${mode}&limit=${limit}&format=tsv`} className="rounded-xl bg-[#10233f] px-5 py-3 text-sm font-black text-white transition hover:-translate-y-0.5 hover:bg-primary">Download this set (.tsv)</a>
+            <a href={`/api/reactenzdb/candidate-set?reactionId=${encodeURIComponent(summary.reactenz_reaction_id)}&mode=${mode}&limit=${limit}&format=tsv&idScheme=public`} className="rounded-xl bg-[#10233f] px-5 py-3 text-sm font-black text-white transition hover:-translate-y-0.5 hover:bg-primary">Download this set (.tsv)</a>
           </div>
 
           {rows.length ? <div className="mt-6 overflow-x-auto">
@@ -116,7 +117,7 @@ export default async function CandidateSelectionPage({ searchParams }: Props) {
                 <tr><th className="px-4 py-3">Candidate</th><th className="px-4 py-3">Source</th><th className="px-4 py-3">Why selected</th><th className="px-4 py-3">Novelty relative to evidence</th><th className="px-4 py-3">Nearest known active</th><th className="px-4 py-3">Identity / coverage</th><th className="px-4 py-3">Shared family</th><th className="px-4 py-3">Direct evidence</th><th className="px-4 py-3">Structure / sites</th></tr>
               </thead>
               <tbody className="divide-y divide-border dark:divide-dark_border">
-                {rows.map((row) => <CandidateRow key={row.biopart_id} row={row} />)}
+                {rows.map((row) => <CandidateRow key={row.reactenz_enzyme_id} row={row} />)}
               </tbody>
             </table>
           </div> : <div className="mt-6 rounded-2xl bg-hero-bg p-6 text-sm leading-7 text-muted dark:bg-dark_b">No candidate meets this mode’s strict definition. This is a valid result, not missing data. Try another selection mode to inspect the available candidates.</div>}

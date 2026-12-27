@@ -141,6 +141,41 @@ body { font-size: 15px; }
 .rdb-map-stats i { color: #69cbbd; font-style: normal; }
 .rdb-database-map figcaption { margin-top: 8px; color: #8ca4ba; font-size: 15px; line-height: 1.7; }
 
+.rdb-association-row:focus-visible {
+  outline: 2px solid #9acafa;
+  outline-offset: 3px;
+}
+@media (min-width: 1024px) {
+  .reactenz-home .reactenz-home-hero-grid {
+    align-content: center;
+    align-items: stretch;
+  }
+  .reactenz-home .reactenz-model-panel-wrap,
+  .reactenz-home .rdb-database-map {
+    display: flex;
+    flex-direction: column;
+  }
+  .reactenz-home .rdb-database-map,
+  .reactenz-home .rdb-map-stats { flex: 1; }
+  .reactenz-home .rdb-map-stats { align-content: space-between; }
+}
+.rdb-association-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: calc((100% - 2 * var(--rdb-map-gap)) / 3) minmax(0, 1fr);
+  column-gap: var(--rdb-map-gap);
+  align-items: start;
+}
+.rdb-association-row .rdb-association-diagram {
+  grid-column: 1;
+  grid-row: 1 / 4;
+  align-self: center;
+  width: 100%;
+  max-width: 290px;
+  height: auto;
+}
+.rdb-association-row > :not(svg) { grid-column: 2; }
+
 .reactenz-search-hero-lede {
   max-width: none;
   white-space: nowrap;
@@ -191,29 +226,23 @@ body { font-size: 15px; }
 
 .reactenz-browse-board {
   display: grid;
-  gap: 14px;
+  gap: 24px 36px;
   margin-bottom: 2.75rem;
-  padding: 14px;
-  border: 1px solid #d5e0eb;
-  border-radius: 28px;
-  background: linear-gradient(180deg, #edf3f8, #f7fafc);
+  border-top: 1px solid var(--rdb-data-line);
 }
 
 .reactenz-browse-entry {
   display: flex;
-  min-height: 198px;
   flex-direction: column;
-  padding: 22px 22px 18px;
-  border-radius: 20px;
-  background: #fff;
-  box-shadow: 0 10px 24px rgba(22, 44, 71, 0.06);
+  padding-block: 24px;
   text-decoration: none;
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 
-.reactenz-browse-entry:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 16px 28px rgba(22, 44, 71, 0.1);
+.reactenz-browse-entry:hover em,
+.reactenz-browse-entry:focus-visible em {
+  color: var(--rdb-link-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .reactenz-browse-entry-top {
@@ -247,14 +276,10 @@ body { font-size: 15px; }
 
 .reactenz-browse-entry em {
   margin-top: 18px;
-  color: #2f6fef;
+  color: var(--rdb-link);
   font-size: 0.86rem;
   font-style: normal;
   font-weight: 800;
-}
-
-.reactenz-browse-entry.is-host {
-  background: linear-gradient(180deg, #fff, #f3fbfa);
 }
 
 .reactenz-browse-path {
@@ -298,28 +323,20 @@ body { font-size: 15px; }
 }
 
 @media (min-width: 900px) {
-  .reactenz-browse-board,
+  .reactenz-browse-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .reactenz-browse-support-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 899px) {
-  .reactenz-browse-entry {
-    min-height: 0;
-  }
+  .reactenz-browse-board { gap: 0; }
+  .reactenz-browse-entry + .reactenz-browse-entry { border-top: 1px solid var(--rdb-data-line); }
 }
 
-.dark .reactenz-browse-board,
 .dark .reactenz-browse-support {
   border-color: #2a3648;
   background: #151b24;
-}
-
-.dark .reactenz-browse-entry,
-.dark .reactenz-browse-entry.is-host {
-  background: #1b2330;
-  box-shadow: none;
 }
 
 .dark .reactenz-browse-entry-top strong,
@@ -396,4 +413,86 @@ body { font-size: 15px; }
 
 .dark .reactenz-phc-result {
   border-color: #2a3648;
+}
+
+/* Shared type hierarchy for information pages and workspaces. Home branding
+   and compact scientific record details keep their own hierarchies. */
+main.reactenz-page h1 {
+  font-size: clamp(2rem, 2.6vw, 2.55rem) !important;
+  line-height: 1.15 !important;
+  letter-spacing: -.03em;
+}
+
+main.reactenz-page h2 {
+  font-size: 1.375rem !important;
+  line-height: 1.25 !important;
+  letter-spacing: -.02em;
+}
+
+main.reactenz-page h3 {
+  font-size: 1.125rem !important;
+  line-height: 1.35 !important;
+  letter-spacing: -.015em;
+}
+
+main.reactenz-page h4 {
+  font-size: 1rem !important;
+  line-height: 1.4 !important;
+}
+
+.reactenz-detail .reactenz-page-panel h1,
+.reactenz-detail .reactenz-page-compact-hero h1 {
+  font-size: clamp(1.25rem, 1.6vw, 1.5rem) !important;
+  line-height: 1.35 !important;
+}
+
+.reactenz-detail h4 {
+  font-size: .875rem !important;
+  line-height: 1.4 !important;
+}
+
+/* Let grid children shrink so wide tables scroll inside their own containers. */
+main.reactenz-page .grid > * {
+  min-width: 0;
+}
+
+.stats-page .stats-supplement-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.stats-page .stats-cluster-panel {
+  grid-column: auto;
+}
+
+.stats-page .stats-section-title > p {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+main.reactenz-page label > select.ml-3 {
+  display: inline-block;
+  width: auto;
+  max-width: calc(100% - .75rem);
+}
+
+main.reactenz-page label.whitespace-nowrap {
+  white-space: normal;
+}
+
+.stats-page .stats-export-strip {
+  margin-inline: 0;
+  border-radius: 22px;
+  padding: 32px 24px;
+  gap: 24px;
+}
+
+.stats-page .stats-export-strip > div {
+  min-width: 0;
+}
+
+@media (max-width: 767px) {
+  .stats-page .stats-supplement-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

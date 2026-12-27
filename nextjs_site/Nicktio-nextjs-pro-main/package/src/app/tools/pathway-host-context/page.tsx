@@ -30,7 +30,7 @@ export default async function PathwayHostContextPage({ searchParams }: PageProps
       <section className="reactenz-page-compact-hero overflow-hidden lg:p-8">
         <p className="reactenz-eyebrow">Host Context · {mappingPreviewEnabled ? "unreviewed mapping preview" : "input preview"}</p>
         <h1>Pathway Host Context</h1>
-        <p className="reactenz-page-copy">Validate an ordered pathway and fixed model releases. {mappingPreviewEnabled ? "Inspect unreviewed mappings, direction checks, adjacent-step chemical links and model-gap follow-ups." : "Reaction–host comparison has not been published."}</p>
+        <p className="reactenz-page-copy">Check an ordered route against selected host models. {mappingPreviewEnabled ? "Inspect unreviewed mappings, direction checks, adjacent-step chemical links and model-gap follow-ups." : "Reaction–host comparison has not been published."}</p>
       </section>
       <div className="my-8 border-l-4 border-amber-500 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-950 dark:bg-amber-950/20 dark:text-amber-100" role="status">
         <strong>{mappingPreviewEnabled ? "Freeze 2026.09.1 host-model lookup. Mapping sample is not human-reviewed." : "Input validation only."}</strong> A found ReactEnzDB reaction and a recorded host model do not establish that the reaction occurs in that host. {mappingPreviewEnabled ? "Direction and chemical adjacency checks can return insufficient evidence; model compartments, flux, growth and implementation feasibility are not validated." : "No mapping matrix, implementation profile, native coverage, growth or suitability is calculated here."}

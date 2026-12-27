@@ -19,22 +19,22 @@ export function buildAttributeCheckMap(checks: AttributeExternalCheckRow[]) {
   return map;
 }
 
-export default function AttributeExternalCheck({ checks }: { checks?: AttributeExternalCheckRow[] }) {
+export default function AttributeExternalCheck({ checks, compact = false }: { checks?: AttributeExternalCheckRow[]; compact?: boolean }) {
   if (!checks?.length) return <DataStatus status="not_reported" />;
   return (
-    <div className="space-y-3">
+    <div className={compact ? "space-y-2" : "space-y-3"}>
       {checks.map((check) => (
-        <ExternalAttributeItem key={`${check.source_db}-${check.check_id}`} check={check} />
+        <ExternalAttributeItem key={`${check.source_db}-${check.check_id}`} check={check} compact={compact} />
       ))}
     </div>
   );
 }
 
-function ExternalAttributeItem({ check }: { check: AttributeExternalCheckRow }) {
+function ExternalAttributeItem({ check, compact }: { check: AttributeExternalCheckRow; compact: boolean }) {
   const config = statusConfig[check.match_status] ?? { label: check.match_status, tone: "slate" as const };
   const valueText = formatExternalValue(check);
   return (
-    <div className="space-y-2">
+    <div className={compact ? "space-y-1" : "space-y-2"}>
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={config.tone}>{config.label}</Badge>
         <span className="text-xs font-semibold text-muted">score {check.match_score}</span>

@@ -133,7 +133,7 @@ test("statistics and search use the registered public terminology", () => {
   assert.match(searchPage, /Reaction ID or EC; enzyme name, gene or UniProt; host or model name/);
   assert.match(searchPage, /Search reactions, enzymes, and hosts/);
   assert.doesNotMatch(searchPage, /Start with a transformation/);
-  assert.match(read("src", "components", "Layout", "Header", "index.tsx"), /action: "\/search#search-results"/);
+  assert.match(read("src", "components", "Layout", "Header", "index.tsx"), /action: "\/search"/);
   assert.doesNotMatch(read("src", "components", "Layout", "Header", "index.tsx"), /placeholder: "Search reactions"/);
   assert.doesNotMatch(read("src", "components", "Layout", "Header", "index.tsx"), /Sequence families/);
   assert.doesNotMatch(read("src", "app", "browse", "page.tsx"), /Sequence families/);
@@ -146,8 +146,8 @@ test("statistics and search use the registered public terminology", () => {
   assert.match(read("src", "app", "browse", "page.tsx"), /Open hosts/);
   assert.doesNotMatch(read("src", "app", "help", "page.tsx"), /remain on the Browse page/);
   assert.doesNotMatch(read("src", "app", "help", "page.tsx"), /plus associations, source organisms/);
-  assert.match(read("src", "app", "help", "page.tsx"), /summary className="cursor-pointer text-base font-black/);
-  assert.doesNotMatch(read("src", "app", "help", "page.tsx"), /summary className="cursor-pointer text-lg font-black/);
+  assert.match(read("src", "app", "help", "HelpTutorial.tsx"), /<summary\b/);
+  assert.doesNotMatch(read("src", "app", "help", "help.module.css"), /font-size:\s*(?:2[8-9]|[3-9]\d)px/);
   assert.doesNotMatch(read("src", "app", "help", "page.tsx"), /max-w-4xl/);
   assert.doesNotMatch(read("src", "app", "tools", "page.tsx"), /max-w-4xl|max-w-5xl/);
   assert.doesNotMatch(read("src", "app", "documentation", "api", "page.tsx"), /max-w-5xl/);
@@ -189,7 +189,7 @@ test("statistics and search use the registered public terminology", () => {
   assert.match(dataLayer, /web_reaction_ec_numbers/);
   assert.match(dataLayer, /ec_number_clean/);
   assert.match(dataLayer, /export function parseSearchQuery/);
-  assert.match(searchPage, /Look up a record/);
+  assert.match(searchPage, /Search records/);
   assert.match(searchPage, /Match substrate and product/);
   assert.match(searchPage, /These are not curated metabolic hosts/);
   assert.doesNotMatch(searchPage, /Associations, source organisms, and chassis annotations remain under Browse/);
@@ -238,17 +238,17 @@ test("statistics and search use the registered public terminology", () => {
   assert.doesNotMatch(workbench, /text-\[30px\]/);
   assert.doesNotMatch(workbench, /Plan a single biochemical disconnection/);
   assert.match(workbench, /StructureSearchField/);
-  assert.match(workbench, /placeholder="SMILES, or draw \/ load a structure"/);
+  assert.match(workbench, /placeholder="SMILES, or draw \/ upload a structure"/);
   assert.doesNotMatch(workbench, /useState\("COc1cc/);
   const hostWorkbench = read("src", "components", "ReactEnz", "PathwayHostInputWorkbench.tsx");
   const matchPanel = read("src", "components", "ReactEnz", "ReactionMatchPanel.tsx");
   assert.match(matchPanel, /mapping\.matches\?\.length/);
-  assert.match(matchPanel, /Matched reference reaction \$\{index \+ 1\} of \$\{total\}/);
+  assert.match(matchPanel, /Reference reaction \$\{index \+ 1\} of \$\{total\}/);
   const styles = read("src", "app", "globals.css");
   assert.doesNotMatch(hostWorkbench, /scientific_name\} · \{host\.model_name\}/);
   assert.match(hostWorkbench, /type="checkbox"/);
   assert.match(matchPanel, /bg-primary px-3 py-1 font-mono text-xs font-black text-white/);
-  assert.match(workbench, /Open in Search/);
+  assert.match(workbench, /resolveEnzymes\(prediction\)/);
   assert.match(workbench, /bg-primary px-4 py-2 text-sm font-black text-white/);
   assert.match(styles, /button\[class~="bg-primary"\]/);
   assert.match(styles, /textarea::placeholder/);
@@ -258,7 +258,7 @@ test("current public copy does not regress to legacy product terminology", () =>
   for (const source of currentPublicCopy) {
     assert.doesNotMatch(source, /R-E-O record|reaction[-–]enzyme[-–]organism|expression chassis|chassis labels|Chassis layer|title: "Organism search"|>Organism</i);
   }
-  assert.match(downloadsPage, /existing XLS headers/);
+  assert.match(downloadsPage, /Excel XML preserves separate worksheets/);
   assert.match(apiDocumentation, /original R-E-O data model/);
 });
 
@@ -268,13 +268,16 @@ test("statistics use the strict released kinetics population throughout", () => 
   const types = Object.fromEntries(statisticsSummary.kinetics.parameter_types.map((row) => [row.label, row.count]));
   assert.ok(types.km > 0);
   assert.ok(types.kcat > 0);
-  assert.ok(types.kcat_km > 0);
+  assert.equal(total, 1966);
+  assert.equal(types.km, 1965);
+  assert.equal(types.kcat, 1);
   assert.equal(sum(statisticsSummary.kinetics.parameter_types), total);
   assert.equal(sum(statisticsSummary.kinetics.assignment_status), total);
   assert.ok(sum(statisticsSummary.kinetics.source_db) <= total);
   assert.ok(statisticsSummary.kinetics.source_db.every((row) => !/^\d+$/.test(row.label)));
   assert.doesNotMatch(statisticsPage, /Public kinetics are Km only/);
-  assert.match(statisticsPage, /qualifying source-verified Vmax assays/);
+  assert.match(statisticsPage, /kineticsScope\.published\.map/);
+  assert.doesNotMatch(statisticsPage, /Current kinetics include Km, kcat, kcat\/Km/);
 });
 
 test("API and download terminology changes preserve the 2026.08.1 contract", () => {
@@ -285,7 +288,7 @@ test("API and download terminology changes preserve the 2026.08.1 contract", () 
   assert.match(openApiRoute, /name: "organism"/);
   assert.match(openApiRoute, /name: "chassis"/);
   assert.match(openApiRoute, /Release 2026\.08\.1 routes and field names are retained/);
-  assert.match(downloadsPage, /existing XLS headers/);
+  assert.match(downloadsPage, /Excel XML preserves separate worksheets/);
   // Filtered exports retain their wire contract while omitting collection labels.
   assert.match(exportRoute, /projectExportValue/);
   assert.doesNotMatch(exportRoute, /label: "Source database"/);

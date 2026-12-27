@@ -1,9 +1,8 @@
-import { releasePath } from "@/lib/paths";
 import fs from "node:fs";
 import path from "node:path";
 import { querySqlite } from "@/lib/sqlite";
 
-const CLUSTER_DB = releasePath("enzyme_sequence_clusters.sqlite");
+const CLUSTER_DB = path.resolve(process.cwd(), "../../../web_release/enzyme_sequence_clusters.sqlite");
 export const clusterThresholds = [100, 90, 70, 50] as const;
 export type ClusterThreshold = (typeof clusterThresholds)[number];
 

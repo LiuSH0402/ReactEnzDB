@@ -10,7 +10,7 @@ function result(rows: Array<{ reaction_id: unknown; direction?: unknown; step?: 
   const errors: string[] = [];
   const warnings: string[] = [];
   if (!rows.length) errors.push("Provide at least one ReactEnzDB reaction ID.");
-  if (rows.length > MAX_PATHWAY_STEPS) errors.push(`A pathway may contain at most ${MAX_PATHWAY_STEPS} steps in this preview.`);
+  if (rows.length > MAX_PATHWAY_STEPS) errors.push(`A pathway may contain at most ${MAX_PATHWAY_STEPS} steps in this analysis.`);
   const seen = new Set<string>();
   const steps = rows.slice(0, MAX_PATHWAY_STEPS).map((row, index) => {
     const id = typeof row.reaction_id === "string" ? row.reaction_id.trim().toUpperCase() : "";

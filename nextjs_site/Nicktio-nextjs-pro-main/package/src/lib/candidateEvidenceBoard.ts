@@ -1,12 +1,11 @@
-import { releasePath } from "@/lib/paths";
 import fs from "node:fs";
 import path from "node:path";
 import { querySqliteParams } from "@/lib/sqlite";
 import type { CandidateSelectionRow } from "@/lib/candidateSelection";
 import { diversityCounts, selectEvidenceRepresentatives, type CandidateEvidenceFlags, type EvidenceLevel } from "@/lib/candidateEvidenceLogic";
 
-const candidateDb = releasePath("advanced_candidate_selection.sqlite");
-const coreDb = releasePath("reactenzdb_web.db");
+const candidateDb = path.resolve(process.cwd(), "../../../web_release/advanced_candidate_selection.sqlite");
+const coreDb = path.resolve(process.cwd(), "../../../web_release/reactenzdb_web.db");
 
 type CoreFlagRow = { biopart_id: string; pfam: number; interpro: number; site: number; literature: number; source_db: string | null; evidence_level: string | null };
 type CountRow = { count: number };

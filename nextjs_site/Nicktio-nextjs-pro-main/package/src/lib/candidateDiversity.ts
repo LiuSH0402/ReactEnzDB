@@ -1,9 +1,8 @@
-import { releasePath } from "@/lib/paths";
 import fs from "node:fs";
 import path from "node:path";
 import { querySqlite, querySqliteParams } from "@/lib/sqlite";
 
-const ANALYSIS_DB = releasePath("candidate_diversity_analysis.sqlite");
+const ANALYSIS_DB = path.resolve(process.cwd(), "../../../web_release/candidate_diversity_analysis.sqlite");
 
 export type CandidateDiversityThreshold = {
   threshold: number;

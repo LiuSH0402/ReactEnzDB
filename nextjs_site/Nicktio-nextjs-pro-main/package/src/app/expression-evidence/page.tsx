@@ -1,3 +1,4 @@
+import ExpressionScopeNotice from "@/components/ReactEnz/ExpressionScopeNotice";
 import Link from "next/link";
 import type { Metadata } from "next";
 import Badge from "@/components/ReactEnz/Badge";
@@ -86,10 +87,10 @@ export default async function ExpressionEvidencePage({ searchParams }: PageProps
   if (!overview) return <main className="reactenz-container py-12">Experimental expression evidence is not mounted on this server.</main>;
 
   const tiers = [
-    ["E1", overview.e1_count, "Active, soluble and exact enzyme"],
-    ["E2", overview.e2_count, "Active and exact enzyme"],
-    ["E3", overview.e3_count, "Expressed or purified exact enzyme"],
-    ["E4", overview.e4_count, "Host–paper link pending identity review"],
+    ["E1", overview.e1_count, "Activity and solubility reported; inspect construct scope"],
+    ["E2", overview.e2_count, "Activity reported; inspect construct scope"],
+    ["E3", overview.e3_count, "Expression or purification reported; inspect construct scope"],
+    ["E4", overview.e4_count, "Host–paper association"],
   ] as const;
 
   return (
@@ -98,17 +99,21 @@ export default async function ExpressionEvidencePage({ searchParams }: PageProps
         <p className="reactenz-eyebrow">Literature-linked candidate layer</p>
         <h1>Expression evidence explorer</h1>
         <p className="reactenz-page-copy">
-          Search machine-extracted candidates linking an enzyme to a host, then inspect solubility, activity, purification, construct and induction conditions with article-level provenance.
+          Search literature-linked candidates connecting an enzyme to a host, then inspect solubility, activity, purification, construct and induction conditions with article-level provenance.
         </p>
       </section>
+      <ExpressionScopeNotice />
+      <p className="my-4 text-sm leading-6 text-muted">
+        Across all {overview.total_candidates.toLocaleString("en-US")} candidates, {overview.temperature_records.toLocaleString("en-US")} have a temperature entry, {overview.time_records.toLocaleString("en-US")} have an expression time entry and {overview.activity_records.toLocaleString("en-US")} have an activity entry. Counts exclude 311 temperature and 78 time entries with uncertain attribution across 356 candidates. One unreliable host and strain assignment was also withheld. Counts describe field coverage and do not imply manual verification.
+      </p>
 
       <section className="grid gap-5 border-y border-border py-7 dark:border-dark_border md:grid-cols-3 xl:grid-cols-6">
         <Metric value={overview.candidate_articles} label="candidate papers" note="legacy citation-derived screening corpus" />
         <Metric value={overview.fulltext_available} label="full texts" note="identity-verified local copies" />
-        <Metric value={overview.articles_with_candidates} label="articles with candidates" note="rule-based extraction" />
-        <Metric value={overview.total_candidates} label="expression candidates" note="pending human review" />
-        <Metric value={overview.exact_enzyme_candidates} label="exact-enzyme candidates" note="enzyme identity resolved" />
-        <Metric value={overview.critical_flagged_candidates} label="critical review flags" note="correction queue" />
+        <Metric value={overview.articles_with_candidates} label="articles with candidates" note="with expression records" />
+        <Metric value={overview.total_candidates} label="expression candidates" note="linked to source articles" />
+        <Metric value={overview.exact_enzyme_candidates} label="name-linked candidates" note="gene or enzyme name matched; inspect construct scope" />
+        <Metric value={overview.critical_flagged_candidates} label="critical data flags" note="correction queue" />
       </section>
 
       <section className="mt-9 grid gap-0 overflow-hidden border-y border-border dark:border-dark_border md:grid-cols-4">
@@ -126,7 +131,7 @@ export default async function ExpressionEvidencePage({ searchParams }: PageProps
           <p className="max-w-2xl text-sm leading-6 text-muted">A paper with no extracted candidate is not negative expression evidence. E1–E4 are extraction classes, not success probabilities.</p>
         </div>
 
-        <details className="mb-4 border-y border-border bg-white py-4 dark:border-dark_border dark:bg-darkmode" open={Boolean(filters.q || filters.host || filters.tier || filters.activity || filters.solubility || filters.review)}>
+        <details className="mb-4 border-y border-border bg-white py-4 dark:border-dark_border dark:bg-darkmode" open={Boolean(filters.fulltext || filters.q || filters.host || filters.tier || filters.activity || filters.solubility || filters.review)}>
           <summary className="cursor-pointer list-none text-sm font-black uppercase tracking-[0.14em] text-primary">Filter articles and evidence</summary>
           <form action="/expression-evidence" className="mt-5 grid gap-4 lg:grid-cols-4">
             <label className="text-sm font-bold text-midnight_text dark:text-white lg:col-span-2">Article, PMID, DOI, enzyme or reaction
@@ -147,8 +152,8 @@ export default async function ExpressionEvidencePage({ searchParams }: PageProps
             <SelectField label="Solubility" name="solubility" value={filters.solubility ?? ""}>
               <option value="">Any solubility state</option><option value="soluble">Soluble</option><option value="insoluble">Insoluble</option><option value="unknown">Unknown</option>
             </SelectField>
-            <SelectField label="Review queue" name="review" value={filters.review ?? ""}>
-              <option value="">All review states</option><option value="critical">Critical correction</option><option value="high">High/critical flags</option>
+            <SelectField label="Data flags" name="review" value={filters.review ?? ""}>
+              <option value="">All records</option><option value="critical">Critical correction</option><option value="high">High/critical flags</option>
             </SelectField>
             <input type="hidden" name="sort" value={filters.sort} /><input type="hidden" name="dir" value={filters.dir} /><input type="hidden" name="pageSize" value={result.pageSize} />
             <div className="flex items-end gap-3 lg:col-span-4"><button className="rounded-xl bg-primary px-5 py-3 font-bold text-white">Apply filters</button><Link className="rounded-xl border border-border px-5 py-3 font-bold dark:border-dark_border" href="/expression-evidence">Reset</Link></div>
@@ -159,7 +164,7 @@ export default async function ExpressionEvidencePage({ searchParams }: PageProps
         <div className="overflow-x-auto border-y border-border dark:border-dark_border">
           <table className="w-full min-w-[1180px] text-left text-sm">
             <thead className="bg-hero-bg text-xs uppercase tracking-[0.1em] text-muted dark:bg-dark_b">
-              <tr><th className="px-4 py-4">Article</th><th className="px-4 py-4">Full text</th><th className="px-4 py-4">E1–E4</th><th className="px-4 py-4">Candidates</th><th className="px-4 py-4">Linked records</th><th className="px-4 py-4">Review</th></tr>
+              <tr><th className="px-4 py-4">Article</th><th className="px-4 py-4">Full text</th><th className="px-4 py-4">E1–E4</th><th className="px-4 py-4">Candidates</th><th className="px-4 py-4">Linked records</th><th className="px-4 py-4">Data notes</th></tr>
             </thead>
             <tbody className="divide-y divide-border dark:divide-dark_border">
               {result.rows.map((article) => (
@@ -169,7 +174,7 @@ export default async function ExpressionEvidencePage({ searchParams }: PageProps
                   <td className="px-4 py-4"><div className="flex flex-wrap gap-1">{(["E1", "E2", "E3", "E4"] as const).map((tier) => { const value = article[`${tier.toLowerCase()}_count` as "e1_count"]; return value ? <Badge key={tier} tone={expressionTierTone(tier)}>{tier} {value}</Badge> : null; })}</div></td>
                   <td className="px-4 py-4"><div className="text-xl font-black text-midnight_text dark:text-white">{article.expression_candidate_count}</div><div className="mt-1 text-xs text-muted">{article.active_candidate_count} active · {article.soluble_candidate_count} soluble</div></td>
                   <td className="px-4 py-4"><div>{article.reactenz_enzyme_count} enzymes</div><div className="mt-1">{article.reaction_count} reactions</div><div className="mt-1 text-muted">{article.legacy_host_count} hosts</div></td>
-                  <td className="px-4 py-4">{article.critical_flagged_candidate_count ? <Badge tone="amber">{article.critical_flagged_candidate_count} critical</Badge> : <Badge tone="slate">pending review</Badge>}<div className="mt-2 text-xs text-muted">{article.qc_flag_count} QC flags</div></td>
+                  <td className="px-4 py-4">{article.critical_flagged_candidate_count ? <Badge tone="amber">{article.critical_flagged_candidate_count} critical</Badge> : null}<div className="mt-2 text-xs text-muted">{article.qc_flag_count} QC flags</div></td>
                 </tr>
               ))}
             </tbody>
@@ -186,7 +191,7 @@ export default async function ExpressionEvidencePage({ searchParams }: PageProps
 
       <section className="mt-12 grid gap-8 border-t border-border pt-8 dark:border-dark_border lg:grid-cols-[1fr_340px]">
         <div><p className="reactenz-eyebrow">Interpretation boundary</p><h2 className="mt-2">Evidence, context and prediction stay separate</h2><p className="mt-4 max-w-3xl leading-8 text-muted">Experimental expression evidence records what a publication reports. Host-model context is a separate staging layer for reaction × model mapping. Predicted compatibility is a separate future inference layer. A missing candidate is never displayed as biological failure.</p></div>
-        <div className="border-l-2 border-primary pl-5 text-sm leading-7 text-muted"><b className="text-midnight_text dark:text-white">Current release state:</b> machine-extracted candidates are searchable for review and traceability, but none is promoted to a verified experimental assertion until human curation is recorded.</div>
+        <div className="border-l-2 border-primary pl-5 text-sm leading-7 text-muted"><b className="text-midnight_text dark:text-white">Using these records:</b> Check the enzyme identity, construct, experimental conditions and source passages for the intended use.</div>
       </section>
     </main>
   );

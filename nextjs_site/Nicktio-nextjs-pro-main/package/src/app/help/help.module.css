@@ -1,0 +1,36 @@
+.page { color: #526278; }
+.introCopy { max-width: 800px; }
+.guide { border-top: 1px solid var(--rdb-data-line); }
+.page .tutorial { min-width: 0; border-bottom: 1px solid var(--rdb-data-line); border-radius: 0 !important; scroll-margin-top: 100px; }
+.summary { display: grid; grid-template-columns: 34px minmax(0, 1fr) 22px; align-items: center; gap: 16px; min-height: 76px; padding: 16px 2px; cursor: pointer; list-style: none; }
+.summary::-webkit-details-marker { display: none; }
+.summary:hover { background: #f5f9fe; }
+.summary:focus-visible { outline: 3px solid #2876d7; outline-offset: -4px; }
+.page .summary h2 {
+  margin: 0;
+  color: #172b45;
+  font-size: 1.125rem !important;
+  font-weight: 600;
+  line-height: 1.35 !important;
+  letter-spacing: 0;
+}
+.summary p { margin-top: 5px; color: #647286; font-size: 14px; line-height: 1.6; }
+.number { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 9px; background: #edf4ff; color: #1c69d4; font-size: 14px; font-weight: 800; }
+.chevron { width: 20px; height: 20px; color: #2876d7; transition: transform 150ms ease; }
+.tutorial[open] > summary .chevron { transform: rotate(180deg); }
+.body { min-width: 0; padding-block: 12px 24px; }
+.body > p { max-width: 960px; font-size: 14px; line-height: 1.8; }
+.links { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-top: 16px; }
+.links a, .body p a, .contact a { color: var(--rdb-link); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.links a:hover, .body p a:hover, .contact a:hover { color: var(--rdb-link-hover); }
+.body a:focus-visible, .contact a:focus-visible { outline: 2px solid #2876d7; outline-offset: 4px; }
+.note { margin-top: 24px; border-left: 3px solid #83afe8; padding: 10px 16px; background: #f4f8fd; font-size: 14px; line-height: 1.8; }
+.code { margin-top: 20px; overflow-x: auto; border-radius: 10px; padding: 18px; background: #0b1526; color: #fff; font-size: 13px; line-height: 1.8; }
+.reference { margin-top: 4px; }
+.question { border-top: 1px solid #e4ebf3; padding: 14px 0; }
+.question:first-child { border-top: 0; }
+.question p { margin-top: 10px; font-size: 14px; line-height: 1.8; }
+.page > .contact { margin-top: 32px; border-top: 0; padding: 0 0 8px; }
+.contact p { max-width: 900px; margin-top: 10px; font-size: 14px; line-height: 1.8; }
+@media (max-width: 767px) { .summary { grid-template-columns: 28px minmax(0, 1fr) 18px; gap: 10px; padding-block: 14px; } .number { width: 28px; height: 28px; font-size: 12px; } .summary p { font-size: 13px; } .body { padding-block: 8px 18px; } }
+@media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }

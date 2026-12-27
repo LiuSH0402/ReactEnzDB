@@ -31,6 +31,13 @@ function appendQueryValue(params: URLSearchParams, key: string, value: QueryValu
   params.set(key, value);
 }
 
+export function detailFromList(href: string, list?: { pathname: string; searchParams: Record<string, QueryValue> }) {
+  if (!list) return href;
+  const query = new URLSearchParams();
+  Object.entries(list.searchParams).forEach(([key, value]) => appendQueryValue(query, key, value));
+  return query.size ? `${href}?${new URLSearchParams({ returnTo: `${list.pathname}?${query}` })}` : href;
+}
+
 function sortHref({
   pathname,
   searchParams,

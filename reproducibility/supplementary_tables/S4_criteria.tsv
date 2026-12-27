@@ -1,0 +1,40 @@
+Category	Field, task or resource	Criterion or scope
+Scope	Resource boundary	19 resources in the data matrix. RetroBioCat DB and the planner are one platform. The KEGG task row includes the linked tools listed below.
+Scope	Evidence threshold	Marks can be supported by official fields, primary publications or documented resource records. An explicit cross-reference counts for the identifier it supplies.
+Scope	Task matrix selection	10 resources were selected for structure search, enzyme recommendation, reaction rules or pathway design.
+Data field	Substrates and products	Both the substrate and product can be identified within a reaction or transformation record.
+Data field	Small-molecule structures	A structure diagram, SMILES, InChI, MOL or equivalent chemical representation is available.
+Data field	Enzyme sequence or accession	A specific protein sequence or accession is supplied. EC numbers, families and KO identifiers alone are insufficient.
+Data field	Enzyme source organism	The source organism of a specific enzyme is identified.
+Data field	Protein 3D structure	A structure, PDB identifier or explicitly mapped predicted structure is supplied.
+Data field	Kinetic parameters	A quantitative parameter such as Km, kcat or kcat/Km is reported.
+Data field	pH or temperature	Assay pH or temperature, or experimentally reported optima, qualify. Record which type the example represents.
+Data field	Variant or construct	The record identifies a mutation, tag, construct or wild-type/mutant status. A tag in a record-linked evidence panel qualifies.
+Data field	Expression host or chassis	A named experimental expression host or chassis is reported. Source species, a host ranking or “recombinant” alone do not establish an expression host.
+Data field	Record-linked publication	A record, substrate-activity observation or measurement links to a research publication by citation, DOI or PMID.
+Data field	Kinetic rate law	A record supplies a specific rate equation. Kinetic constants alone are insufficient.
+Data field	Reaction rule	Reusable reaction rules, templates or software-accessible structural transformation patterns are available.
+Data field	Catalytic site	Residue-level catalytic or active-site annotations are available. Predictions qualify when identified as such.
+Search task	Structure to reaction or enzyme	A substrate, product or reaction structure can retrieve reference reactions or candidate enzymes.
+Search task	Target to precursors	A target product can be supplied without specifying a starting compound to generate precursors.
+Search task	Multistep route generation	A target or a specified start–end pair can generate a multistep route.
+Search task	Route step to enzyme and literature	A computed step can lead to a specific candidate enzyme and a literature precedent.
+Resource scope	ReactEnzDB 1.0	Integrated resource. Individual data layers retain their own release scopes. Enzyme records with kinetic parameters: 7.92% in the frozen ReactEnzDB 1.0 tables.
+Resource scope	RDBSB	Includes PathFinder. Distinguish optima from individual assay conditions. For constructs, see the OsOPR1 tag in the molecular-weight evidence panel.
+Resource scope	RetroBioCat (database and planner)	Database and planner counted together as one resource.
+Resource scope	Selenzyme / RF	Query-reaction-based recommendation. Host phylogenetic distance is a calculated attribute.
+Resource scope	Rhea	Includes the official Rhea-to-UniProt mapping.
+Resource scope	UniProtKB	Annotation may be experimental or computational; check individual records.
+Resource scope	BRENDA	An explicitly named host in cloning records qualifies. One EC class may cover different proteins.
+Resource scope	SABIO-RK	Rate laws, constants and conditions can be associated with an assay.
+Resource scope	KEGG REACTION	Data matrix: REACTION and its participants. Task matrix: associated PathPred and PathComp tools.
+Resource scope	MetaCyc	Includes the RouteSearch functionality of Pathway Tools described in the literature.
+Resource scope	BKMS-react	Only distributed result fields qualify. Structures used internally for reconciliation need not be present in the output.
+Resource scope	MetaNetX / MNXref	Includes MNXref and the protein mappings described by the authors.
+Resource scope	EnzymeMap	Distinguish source-protein identifiers from original assay publications.
+Resource scope	RetroRules	Includes released rules, downloadable fields and the online template tool. External planners using these rules have their own functionality.
+Resource scope	ENZYME (ExPASy)	EC-class records may link directly to individual UniProt protein accessions.
+Resource scope	M-CSA	Mechanism and active-site records include reference proteins, reactants and cofactors.
+Resource scope	IntEnzyDB	Structure-chain data link to substrate kinetics. A substrate name alone does not establish a complete reaction.
+Resource scope	STRENDA DB	Based on the published design and a deposited data sheet. Optional author guidance alone is insufficient.
+Resource scope	ProtaBank	Protein sequences, variants or constructs, structures and assay records are central data objects.

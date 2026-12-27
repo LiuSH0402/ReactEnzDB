@@ -1,3 +1,4 @@
+import AnalysisScope from "@/components/ReactEnz/AnalysisScope";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { clusterThresholds, getSequenceClusterOverview, listSequenceClusters } from "@/lib/sequenceClusters";
@@ -31,8 +32,9 @@ export default async function SequenceFamiliesPage({ searchParams }: Props) {
           <p className="reactenz-eyebrow">Candidate compression layer</p>
           <h1 className="mb-4">Non-redundant enzyme sequence families</h1>
           <p className="reactenz-page-copy">
-            The 2026-10-16 clustering rebuild covers {overview[0]?.enzyme_records.toLocaleString() ?? "an unavailable number of"} sequence-bearing enzyme records from the current expanded core. Choose an identity view, inspect its representative, and retain taxonomic or structural diversity without scrolling through hundreds of near-identical proteins.
+            Browse retained sequence-family assignments at four identity thresholds. Inspect representatives and compare taxonomic or structural diversity.
           </p>
+          <AnalysisScope kind="sequence_clusters" inverted />
           <div className="mt-6 rounded-2xl border border-amber-300/70 bg-amber-50 p-4 text-sm leading-6 text-amber-950 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100">
             Sequence similarity is a candidate-selection aid, not proof of identical substrate specificity or catalytic activity. NR90/70/50 use at least 80% bidirectional alignment coverage and are independent views, not a nested hierarchy.
           </div>
@@ -66,7 +68,7 @@ export default async function SequenceFamiliesPage({ searchParams }: Props) {
               <h2>What candidate compression changes</h2>
               <p className="mt-2 text-sm leading-7 text-muted dark:text-white/60">Reaction-level summaries distinguish raw enzyme records, exact sequences, distant families, reaction-specific evidence, and structure-supported candidates.</p>
             </div>
-            <Link className="text-sm font-black text-primary" href="/api/reactenzdb/release-file?file=candidate_diversity_summary">Download analysis summary →</Link>
+            <span className="text-sm text-muted">The analysis summary is withheld from this public release.</span>
           </div>
           <div className="mt-7 grid gap-6 sm:grid-cols-2 xl:grid-cols-5 xl:divide-x xl:divide-border dark:xl:divide-dark_border">
             <AnalysisMetric label="Raw candidates / reaction" value={rawCandidates.mean.toFixed(2)} note={`median ${rawCandidates.median.toFixed(0)}; p90 ${rawCandidates.p90.toFixed(0)}`} />
@@ -161,7 +163,10 @@ export default async function SequenceFamiliesPage({ searchParams }: Props) {
             </tbody>
           </table>
         </div>
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-muted"><span>Showing the first {rows.length.toLocaleString()} ranked families.</span><Link className="font-black text-primary" href="/downloads#sequence-clusters">Download complete cluster and member tables →</Link></div>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-muted"><span>Showing the first {rows.length.toLocaleString()} ranked families.</span><span className="flex flex-wrap gap-4">
+          <a className="font-black text-primary" href="/api/reactenzdb/release-file?file=reviewed%3Adownload_bundle%2Fsqlite%2Fenzyme_sequence_clusters.sqlite">Download family database (SQLite)</a>
+          <a className="font-black text-primary" href="/api/reactenzdb/release-file?file=reviewed%3Adownload_bundle%2Ftables%2Fenzyme_sequence_clusters.tsv.gz">Download family table (TSV.gz)</a>
+        </span></div>
       </section>
     </main>
   );

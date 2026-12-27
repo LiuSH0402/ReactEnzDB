@@ -19,7 +19,7 @@ require.extensions[".ts"] = (mod, filename) => {
 };
 const route = require("../src/app/api/retrosynthesis/match/route.ts");
 const evidence = require("../src/app/api/retrosynthesis/evidence/route.ts");
-const coreExists = fs.existsSync(path.resolve(process.env.REACTENZDB_RELEASE_DIR || path.resolve(site, "../../../web_release"), "reactenzdb_web.db"));
+const coreExists = fs.existsSync(path.resolve(site, "../../../web_release/reactenzdb_web.db"));
 async function query(precursors, product) {
   const response = await route.POST(new Request("http://localhost/api/retrosynthesis/match", {
     method: "POST", body: JSON.stringify({ precursors, product }),

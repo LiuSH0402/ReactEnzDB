@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json() as { target?: string; steps?: number; topK?: number };
     const target = body.target?.trim() ?? "";
-    const steps = Math.max(1, Math.min(Math.floor(Number(body.steps) || 2), 3));
+    const steps = Math.max(1, Math.min(Math.floor(Number(body.steps) || 2), 5));
     const topK = Math.max(1, Math.min(Math.floor(Number(body.topK) || 5), 10));
     if (!target || target.length > 2_000) return jsonError("Provide one valid target SMILES under 2,000 characters.", 400);
     if (!SERVICE_URL) return jsonError("This deployment does not include the RetroBioCat pathway runtime.", 503);

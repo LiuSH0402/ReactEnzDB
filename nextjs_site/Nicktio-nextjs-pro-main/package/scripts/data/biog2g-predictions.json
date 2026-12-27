@@ -1,0 +1,259 @@
+{
+  "registry": {
+    "tool_id": "biog2g",
+    "name": "BioG2G",
+    "capability_class": "indexed_single_step_predictor",
+    "reactenzdb_status": "verified_precomputed_single_step",
+    "reactenzdb_scope": "Enter a target SMILES to retrieve single-step precursor candidates precomputed with BioG2G for the listed common metabolites.",
+    "input": "One metabolite as SMILES. Equivalent encodings and common acid/base forms are recognized. Stereochemistry is preserved.",
+    "output": "Up to ten distinct precursor sets in model order.",
+    "upstream_repository": "https://github.com/LinaDongXMU/BioG2G_ESR",
+    "upstream_head_observed": "79e227f91a80c88c58ecf6120d473781423b90ca",
+    "paper": {
+      "citation": "Dong L, Yao L, Yang Y, Gao Y, Jiang Z, Wang B. Enhancing biocatalytic retrosynthesis with a graph-to-graph model. Chemical Science. 2026;17:20461–20476.",
+      "doi": "10.1039/d6sc04187f"
+    },
+    "code_license": {
+      "status": "verified",
+      "spdx": "MIT",
+      "source": "LICENSE in the author repository"
+    },
+    "model_weights_license": {
+      "status": "verified",
+      "spdx": "MIT",
+      "source": "https://doi.org/10.5281/zenodo.18946761"
+    },
+    "checkpoint": {
+      "file": "checkpoint/main/plus/checkpoint_best.pt",
+      "size_bytes": 779184015,
+      "sha256": "e1100f8e7175691ae56a863d4345bb23cec635e973853c992dc6fe1430e98088",
+      "redistributed_by_reactenzdb": false
+    },
+    "supported_targets": [
+      {
+        "name": "Acetate (acetic acid)",
+        "smiles": "CC(=O)O"
+      },
+      {
+        "name": "Lactate (L-lactic acid)",
+        "smiles": "C[C@H](O)C(=O)O"
+      },
+      {
+        "name": "Lactic acid (unspecified stereochemistry)",
+        "smiles": "CC(O)C(=O)O"
+      },
+      {
+        "name": "Pyruvate (pyruvic acid)",
+        "smiles": "CC(=O)C(=O)O"
+      },
+      {
+        "name": "Succinate (succinic acid)",
+        "smiles": "O=C(O)CCC(=O)O"
+      },
+      {
+        "name": "Fumarate (fumaric acid)",
+        "smiles": "O=C(O)/C=C/C(=O)O"
+      },
+      {
+        "name": "Citrate (citric acid)",
+        "smiles": "O=C(O)CC(O)(CC(=O)O)C(=O)O"
+      },
+      {
+        "name": "Glycerol",
+        "smiles": "OCC(O)CO"
+      },
+      {
+        "name": "Glycine",
+        "smiles": "NCC(=O)O"
+      },
+      {
+        "name": "L-Alanine",
+        "smiles": "C[C@H](N)C(=O)O"
+      },
+      {
+        "name": "Glycolate (glycolic acid)",
+        "smiles": "O=C(O)CO"
+      }
+    ],
+    "enzyme_mapping": "A separate ReactEnzDB reaction match is available on request."
+  },
+  "targets": {
+    "CC(=O)O": {
+      "name": "Acetate (acetic acid)",
+      "precursors": [
+        "CC(=O)OC(C)=O",
+        "O=C1OC(C(O)CO)C(O)=C1O",
+        "CCOC(C)=O",
+        "CC(=O)OP(=O)(O)O",
+        "CC(O)C(=O)O",
+        "O=C(O)Cc1ccc(O)cc1",
+        "CCC(=O)O",
+        "Nc1ncnc2c1ncn2C1OC(COP(=O)(O)O)C(O)C1O",
+        "CC(O)C(O)(CC(=O)O)C(=O)O",
+        "CC(=O)C(C)O"
+      ]
+    },
+    "C[C@H](O)C(=O)O": {
+      "name": "Lactate (L-lactic acid)",
+      "precursors": [
+        "CC(O)C=O",
+        "CC(C=CC1=C(C)CCCC1(C)C)=CC=CC(C)=CC(=O)O",
+        "CC(=O)C(=O)O.CC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCc1c(C)c(O)c2ccccc2c1O",
+        "O=C(O)CC(O)C(=O)O",
+        "CC(=O)C=O",
+        "CCCCCC(=O)C=CC1C(O)CC(O)C1CC=CCCCC(=O)O",
+        "CC(=O)C(=O)O",
+        "O=C(O)C(O)CO",
+        "CC(=O)C(=O)O.CC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCc1c(C)c(O)c2ccccc2c1O",
+        "CC(OP(=O)(O)O)C(=O)O"
+      ]
+    },
+    "CC(O)C(=O)O": {
+      "name": "Lactic acid (unspecified stereochemistry)",
+      "precursors": [
+        "CC(=O)C(=O)O",
+        "O=C(O)CC(O)C(=O)O",
+        "CC(=O)C(=O)O.CC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCc1c(C)c(O)c2ccccc2c1O",
+        "CC(O)C=O",
+        "CC(C=CC1=C(C)CCCC1(C)C)=CC=CC(C)=CC(=O)O",
+        "CC(=O)C(O)Nc1nc2c(ncn2C2OC(COP(=O)(O)O)C(O)C2O)c(=O)[nH]1",
+        "CC(=O)C(O)Nc1nc2c(ncn2C2OC(COP(=O)(O)OP(=O)(O)O)C(O)C2O)c(=O)[nH]1",
+        "CC(=O)C(=O)O.CC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCc1c(C)c(O)c2ccccc2c1O",
+        "O=C(O)C(O)CO",
+        "CC(=O)C=O"
+      ]
+    },
+    "CC(=O)C(=O)O": {
+      "name": "Pyruvate (pyruvic acid)",
+      "precursors": [
+        "CSCCC(N)C(=O)O",
+        "CC(O)C(=O)O",
+        "NC(CC(=O)O)C(=O)O",
+        "NC(CCC(=O)C(=O)O)C(=O)O",
+        "CC(N)C(=O)O.O=C(O)CC(=O)C(=O)O",
+        "CSCCC(NC(=O)C(=O)O)C(=O)O",
+        "CC(N)C(=O)O.O=C(O)C(=O)Cc1ccc(O)cc1",
+        "CC(N)C(=O)O.O=C(O)C(=O)CC(=O)C(=O)O",
+        "NC(CC(=O)C(=O)O)C(=O)O",
+        "CSCCC(=O)C(=O)O"
+      ]
+    },
+    "O=C(O)CCC(=O)O": {
+      "name": "Succinate (succinic acid)",
+      "precursors": [
+        "O=CCCC(=O)O",
+        "CCOC(=O)CCC(=O)OCC",
+        "O=C(O)CC(O)C(=O)O",
+        "CCCCCCCCCCCCCCCC(=O)OCC(COP(=O)(O)OCC[N+](C)(C)C)OC(=O)CCC(=O)O",
+        "CCCCCCCCCCCCCCCCOCC(COP(=O)(O)OCC[N+](C)(C)C)OC(=O)CCC(=O)O",
+        "O=C(O)C=CC(=O)O",
+        "Nc1ncnc2c1ncn2C1OC(COP(=O)(O)O)C(O)C1O",
+        "NC(=O)CCC(=O)O",
+        "COC(=O)CCC(=O)OC",
+        "O=C1CCC(=O)O1"
+      ]
+    },
+    "O=C(O)/C=C/C(=O)O": {
+      "name": "Fumarate (fumaric acid)",
+      "precursors": [
+        "O=C(O)CC(O)C(=O)O",
+        "O=C(O)C=CC(=O)CC(=O)C(=O)O",
+        "CC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCC1=CC(=O)c2ccccc2C1=O.O=C(O)CCC(=O)O",
+        "O=C(O)CCC(=O)O",
+        "N#Cc1cn(C2OC(COP(=O)(O)O)C(O)C2O)c2ncnc(NC(CC(=O)O)C(=O)O)c12",
+        "COC1=C(OC)C(=O)C(CC=C(C)CCC=C(C)C)=C(C)C1=O.O=C(O)CCC(=O)O",
+        "CC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCCC(C)=CCC1=C(C)C(=O)c2c(C)cccc2C1=O.O=C(O)CCC(=O)O",
+        "COC1=C(OC)C(=O)C(CC=C(C)C)=C(C)C1=O.O=C(O)CCC(=O)O",
+        "CC(C)CN(Cc1cccc2ccsc12)C1CCN(C(=O)OC(C)(C)C)CC1.COc1ccccc1.O=C(O)C(F)(F)F",
+        "NC(CC(=O)O)C(=O)O"
+      ]
+    },
+    "O=C(O)CC(O)(CC(=O)O)C(=O)O": {
+      "name": "Citrate (citric acid)",
+      "precursors": [
+        "O=C(O)CC(C(=O)O)C(O)C(=O)O",
+        "Nc1ncnc2c1ncn2C1OC(COP(=O)(O)O)C(O)C1O",
+        "CCCCCC=CC(=O)N(O)CCCNC(=O)CC(O)(CC(=O)O)C(=O)O.Nc1ncnc2c1ncn2C1OC(COP(=O)(O)O)C(O)C1O",
+        "O=C(O)CC(=O)C(=O)O",
+        "CCCCCCCC=CC(=O)N(O)CCCNC(=O)CC(O)(CC(=O)O)C(=O)O.Nc1ncnc2c1ncn2C1OC(COP(=O)(O)O)C(O)C1O",
+        "CCCCCCCCCC(=O)N(O)CCCNC(=O)CC(O)(CC(=O)O)C(=O)O.Nc1ncnc2c1ncn2C1OC(COP(=O)(O)O)C(O)C1O",
+        "CCCCCCCCCCCCCCCCCCOCC(COP(=O)(O)OCC[N+](C)(C)C)OC(=O)CC(O)(CC(=O)O)C(=O)O",
+        "O=C(O)CC(O)C(=O)O",
+        "O=C(O)CC(=O)CC(=O)O",
+        "CCCCCCCCCCCCCCCC(=O)OCC(COP(=O)(O)OCC[N+](C)(C)C)OC(=O)CC(O)(CC(=O)O)C(=O)O"
+      ]
+    },
+    "OCC(O)CO": {
+      "name": "Glycerol",
+      "precursors": [
+        "CCCCCCCCCCCCCC(=O)OCC(O)CO",
+        "CCCCCC=CCC=CCCCCCCCC(=O)OCC(O)CO",
+        "CCCCCC(O)C=CC1C(=O)CC(O)C1CC=CCCCC(=O)OCC(O)CO",
+        "CCCCCC=CCC=CCCCCCCCC(=O)OC(CO)CO",
+        "CCCCCCCCCCCCCCCC(=O)OC(CO)CO",
+        "CCCCCC(O)C=CC1C(O)CC(=O)C1CC=CCCCC(=O)OCC(O)CO",
+        "CCCCCCCCCCCCCCCC(=O)OCC(O)CO",
+        "CCCCCCCCC=CCCCCCCCC(=O)OCC(O)CO",
+        "CCCCCCCCCC(=O)OCC(O)CO",
+        "CCCCCCCCCCCC(=O)OCC(O)CO"
+      ]
+    },
+    "NCC(=O)O": {
+      "name": "Glycine",
+      "precursors": [
+        "NC(CS)C(=O)O",
+        "NC(Cc1ccccc1)C(=O)O",
+        "NC(=O)CCC(N)C(=O)O",
+        "O=C(O)CNC(=O)c1cccc(Cl)c1",
+        "CC(CCC(=O)NCC(=O)O)C1CCC2C3CCC4CC(O)CCC4(C)C3CC(O)C12C",
+        "CC(N)C(=O)O",
+        "CC(C)CC(N)C(=O)O",
+        "CC(CCC(O)=NCC(=O)O)C1CCC2C3CCC4CC(O)CCC4(C)C3CC(O)C12C",
+        "NC(Cc1c[nH]c2ccccc12)C(=O)O",
+        "CC(O)C(N)C(=O)O"
+      ]
+    },
+    "C[C@H](N)C(=O)O": {
+      "name": "L-Alanine",
+      "precursors": [
+        "CC(=O)C(=O)O.CSCCCC(N)C(=O)O",
+        "CC(N)C(=O)NC(CCC(=O)O)C(=O)O",
+        "NC(CC(=O)O)C(=O)O",
+        "CC(N)C(=O)NC(Cc1ccc(O)cc1)C(=O)O",
+        "NC(CS)C(=O)O",
+        "NC(=O)CCC(N)C(=O)O",
+        "NC(CO)C(=O)O",
+        "CC(=O)C(=O)O.NC(Cc1ccc(O)cc1)C(=O)O",
+        "CC(=O)C(=O)O.NCCCc1ccccc1",
+        "NC(CSS(=O)(=O)O)C(=O)O"
+      ]
+    },
+    "O=C(O)CO": {
+      "name": "Glycolate (glycolic acid)",
+      "precursors": [
+        "O=CCO",
+        "O=C(O)CCl",
+        "O=CC(=O)O",
+        "O=C(O)CCC(=O)O",
+        "Nc1ncnc2c1ncn2C1OC(COP(=O)(O)O)C(O)C1O",
+        "O=C(O)CF",
+        "O=CC(O)Nc1nc2c(ncn2C2OC(COP(=O)(O)OP(=O)(O)O)C(O)C2O)c(=O)[nH]1",
+        "O=CC(O)Nc1nc2c(ncn2C2CC(O)C(COP(=O)(O)OP(=O)(O)OP(=O)(O)O)O2)c(=O)[nH]1",
+        "Nc1ncnc2c1ncn2C1OC(COP(=O)(O)OP(=O)(O)O)C(O)C1O",
+        "O=CC(O)Nc1nc2c(ncn2C2OC(COP(=O)(O)OP(=O)(O)OP(=O)(O)O)C(O)C2O)c(=O)[nH]1"
+      ]
+    }
+  },
+  "source": "https://doi.org/10.5281/zenodo.18946761",
+  "asset_sha256": {
+    "checkpoint/checkpoint_best.pt": "e1100f8e7175691ae56a863d4345bb23cec635e973853c992dc6fe1430e98088",
+    "checkpoint/config.ini": "0b387690a105dbe21bb5eb65bbbaf719a3b71c03dfcea46e35bc28ec04c62c58",
+    "dataset/plus/dict_20230310.txt": "35906fa20b8456c536c47361f3e17a22b6f16d7eacda1fd91775a716aa7ff2fd"
+  },
+  "verification": {
+    "compute": "CPU, offline single-step inference",
+    "beam_size": 20,
+    "seed": 5,
+    "postprocessing": "Valid SMILES only, atom maps removed, sets with unspecified atoms, duplicates or the unchanged target excluded; first ten in model order."
+  }
+}

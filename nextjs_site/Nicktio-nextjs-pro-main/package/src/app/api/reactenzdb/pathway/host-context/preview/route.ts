@@ -15,11 +15,11 @@ const headers = { "Cache-Control": "no-store" };
 const reject = (error: string, status = 400) => NextResponse.json({ error }, { status, headers });
 
 export async function POST(request: Request) {
-  if (!localMappingPreviewAvailable()) return reject("Local staging mapping preview is disabled.", 503);
+  if (!localMappingPreviewAvailable()) return reject("Host-model lookup is unavailable.", 503);
   const format = new URL(request.url).searchParams.get("format") ?? "json";
   if (!["json", "json-download", "steps-tsv", "resources-tsv"].includes(format)) return reject("format must be json, json-download, steps-tsv or resources-tsv.");
   const bodyText = await request.text();
-  if (bodyText.length > 16_000) return reject("Preview request is too large.", 413);
+  if (bodyText.length > 16_000) return reject("Host-model lookup request is too large.", 413);
   let body: unknown;
   try { body = JSON.parse(bodyText); } catch { return reject("Expected JSON input."); }
   if (!body || typeof body !== "object" || Array.isArray(body)) return reject("Expected a pathway input object.");
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
   });
   const ids = [...new Set(checked.map((step) => step.internal_reaction_id).filter((id): id is string => Boolean(id)))];
   const mapping = ids.length ? getLocalMappingsForReactions(ids, selected.map((host) => host.release_id)) : [];
-  if (mapping === null) return reject("Staging matrix could not be read safely.", 503);
+  if (mapping === null) return reject("Host-model matrix could not be read safely.", 503);
   const byPair = new Map(mapping.map((row) => [`${row.reaction_id}\0${row.release_id}`, row] as const));
   const participants = getLocalPathwayParticipants(ids);
   const participantsByReaction = new Map<string, typeof participants>();
@@ -144,7 +144,7 @@ export async function POST(request: Request) {
       ...(resourceRequirements.unit_step_ledger ?? []).map((row) => ({ ...row, ledger_type: "UNIT_STEP", status: resourceRequirements.status, step_multipliers: "", compartment_check: resourceRequirements.compartment_check })),
       ...(resourceRequirements.chain_scaled_ledger ?? []).map((row) => ({ ...row, ledger_type: "SINGLE_CHAIN_PROVISIONAL", status: resourceRequirements.status, step_multipliers: resourceRequirements.step_multipliers?.join(":") ?? "", compartment_check: resourceRequirements.compartment_check })),
     ];
-    const response = previewResponse(previewTsv(resourceFields, ledgerRows), "tsv", "pathway-resources-local-preview.tsv");
+    const response = await previewResponse(previewTsv(resourceFields, ledgerRows), "tsv", "pathway-resources-local-preview.tsv");
     response.headers.set("X-Analysis-Status", resourceRequirements.status);
     return response;
   }

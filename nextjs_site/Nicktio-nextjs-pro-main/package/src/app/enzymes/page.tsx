@@ -1,8 +1,17 @@
+import { getKineticSelectionCounts, kineticFilterError } from "@/lib/kineticsSankey";
+import { kineticSourceLabel, kineticTypeLabel } from "@/lib/kineticsSankeyModel";
+import ActiveBrowseFilters from "@/components/ReactEnz/ActiveBrowseFilters";
+import { activeBrowseFilters } from "@/lib/activeBrowseFilters";
+import BrowseFilterError from "@/components/ReactEnz/BrowseFilterError";
+import { browseNumericFilterError } from "@/lib/browseNumericFilters";
+import Link from "next/link";
 import type { Metadata } from "next";
+import BrowseNumberRange from "@/components/ReactEnz/BrowseNumberField";
 import DataListControls from "@/components/ReactEnz/DataListControls";
 import EnzymeTable from "@/components/ReactEnz/EnzymeTable";
 import { enzymeListColumns } from "@/components/ReactEnz/listColumnOptions";
-import { searchEnzymesPage } from "@/lib/reactenzdb";
+import { browseNumberRange } from "@/lib/browseNumericFilters";
+import { browseDefaultSort, getEnzymeBrowseMaxima, searchEnzymesPage } from "@/lib/reactenzdb";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Enzymes", description: "Browse enzyme candidates with source organisms, sequences, kinetics, domains, active sites, and structures.", alternates: { canonical: "/enzymes" } };
@@ -22,21 +31,21 @@ function intParam(value: string | undefined, fallback: number): number {
 
 export default async function EnzymesPage({ searchParams }: PageProps) {
   const params = await searchParams;
+  const activeFilterCount = activeBrowseFilters("enzymes", params).length;
   const q = single(params.q) ?? "";
   const sequence = single(params.sequence) ?? "all";
   const sequenceOnly = single(params.sequence) === "true";
+  const organismId = single(params.organismId);
+  const chassisId = single(params.chassisId);
   const organism = single(params.organism) ?? "";
   const reactionId = single(params.reactionId) ?? "";
   const chassis = single(params.chassis) ?? "";
-  const sort = single(params.sort) ?? "completeness";
-  const dir = single(params.dir) ?? "desc";
+  const sort = single(params.sort) || browseDefaultSort.enzymes;
+  const dir = sort === "kinetics_pdb" ? "desc" : single(params.dir) ?? "desc";
   const page = intParam(single(params.page), 1);
   const pageSize = intParam(single(params.pageSize), 20);
   const gene = single(params.gene) ?? "";
   const taxonomy = single(params.taxonomy) ?? "";
-  const minLength = single(params.minLength) ?? "";
-  const maxLength = single(params.maxLength) ?? "";
-  const minReactions = single(params.minReactions) ?? "";
   const hasPdb = single(params.hasPdb) ?? "all";
   const hasAlphaFold = single(params.hasAlphaFold) ?? "all";
   const hasStructure = single(params.hasStructure) ?? "all";
@@ -44,9 +53,37 @@ export default async function EnzymesPage({ searchParams }: PageProps) {
   const hasInterPro = single(params.hasInterPro) ?? "all";
   const hasHighConfidenceStructure = single(params.hasHighConfidenceStructure) ?? "all";
   const hasCatalyticSiteSupport = single(params.hasCatalyticSiteSupport) ?? "all";
-  const minEvidenceScore = single(params.minEvidenceScore) ?? "";
-  const minStructureConfidenceScore = single(params.minStructureConfidenceScore) ?? "";
-  const result = searchEnzymesPage({
+  const kineticType = single(params.kineticType);
+  const kineticSource = single(params.kineticSource);
+  const kineticError = kineticFilterError(kineticType, kineticSource);
+  if (kineticError) return <BrowseFilterError message={kineticError} resetHref="/enzymes" />;
+  const kineticSelection = kineticType || kineticSource ? getKineticSelectionCounts(kineticType, kineticSource) : null;
+  const maxima = getEnzymeBrowseMaxima();
+  const numericRanges = [
+    { label: "Sequence length (aa)", ...browseNumberRange(params, "Length", maxima.length) },
+    { label: "Linked reactions", ...browseNumberRange(params, "Reactions", maxima.reactions) },
+    { label: "Annotation richness (0–100)", ...browseNumberRange(params, "EvidenceScore", 100) },
+    { label: "Structure confidence (0–100)", ...browseNumberRange(params, "StructureConfidenceScore", 100) },
+  ];
+  const numericFilters = Object.fromEntries(numericRanges.flatMap(({ min, max }) => [[min.name, min.value], [max.name, max.value]]));
+  const invalidNumbers = numericRanges.some(({ min, max }) => min.error || max.error);
+  const numericError = browseNumericFilterError(params, { Length: maxima.length, Reactions: maxima.reactions });
+  if (numericError && !invalidNumbers) return <BrowseFilterError message={numericError} resetHref="/enzymes" />;
+  const queryFilters = {
+    kineticType, kineticSource,
+    proteinId: single(params.proteinId),
+    uniprot: single(params.uniprot),
+    minPdb: single(params.minPdb),
+    maxPdb: single(params.maxPdb),
+    minAlphaFold: single(params.minAlphaFold),
+    maxAlphaFold: single(params.maxAlphaFold),
+    minChassis: single(params.minChassis),
+    maxChassis: single(params.maxChassis),
+    minKinetics: single(params.minKinetics),
+    maxKinetics: single(params.maxKinetics),
+  };
+  const result = invalidNumbers ? null : searchEnzymesPage({
+    organismId, chassisId,
     q,
     sequenceOnly,
     sequence,
@@ -59,9 +96,6 @@ export default async function EnzymesPage({ searchParams }: PageProps) {
     pageSize,
     gene,
     taxonomy,
-    minLength,
-    maxLength,
-    minReactions,
     hasPdb,
     hasAlphaFold,
     hasStructure,
@@ -69,10 +103,9 @@ export default async function EnzymesPage({ searchParams }: PageProps) {
     hasInterPro,
     hasHighConfidenceStructure,
     hasCatalyticSiteSupport,
-    minEvidenceScore,
-    minStructureConfidenceScore,
+    ...queryFilters,
+    ...numericFilters,
   });
-  const enzymes = result.rows;
   const sortConfig = { pathname: "/enzymes", searchParams: params, currentSort: sort, currentDir: dir };
 
   return (
@@ -85,14 +118,24 @@ export default async function EnzymesPage({ searchParams }: PageProps) {
         </p>
       </section>
 
-      <details className="mb-4 rounded-2xl border border-border bg-white p-4 dark:border-dark_border dark:bg-darkmode">
-        <summary className="cursor-pointer list-none text-sm font-semibold uppercase tracking-[0.14em] text-primary">▾ Filter enzymes</summary>
+      {(organismId || chassisId) && (
+        <p className="mb-4 text-sm font-semibold">
+          {organismId && <span className="mr-4">Source organism record: {organismId}</span>}
+          {chassisId && <span>Chassis annotation record: {chassisId}</span>}
+        </p>
+      )}
+      <details className="mb-4 rounded-2xl border border-border bg-white p-4 dark:border-dark_border dark:bg-darkmode" open={invalidNumbers || undefined}>
+        <summary className="cursor-pointer list-none text-sm font-semibold uppercase tracking-[0.14em] text-primary">▾ Filter enzymes{activeFilterCount ? ` · ${activeFilterCount} active` : ""}</summary>
         <form action="/enzymes" className="mt-4 grid gap-3 md:grid-cols-3">
           {q ? <input type="hidden" name="q" value={q} /> : null}
           {reactionId ? <input type="hidden" name="reactionId" value={reactionId} /> : null}
+          {organismId && <input type="hidden" name="organismId" value={organismId} />}
+          {chassisId && <input type="hidden" name="chassisId" value={chassisId} />}
+          {Object.entries(queryFilters).filter(([, value]) => value).map(([key, value]) => <input type="hidden" key={key} name={key} value={value} />)}
           <input type="hidden" name="sort" value={sort} />
           <input type="hidden" name="dir" value={dir} />
-          <input type="hidden" name="pageSize" value={result.pageSize} />
+          <input type="hidden" name="pageSize" value={result?.pageSize ?? pageSize} />
+          {invalidNumbers ? <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300 md:col-span-3">Check the marked numeric filters and apply again.</p> : null}
           <label className="text-sm font-bold">Sequence
             <select name="sequence" defaultValue={sequence} className="mt-2 block w-full border border-border bg-hero-bg px-4 py-3 dark:border-dark_border dark:bg-dark_b dark:text-white">
               <option value="all">All</option>
@@ -161,49 +204,54 @@ export default async function EnzymesPage({ searchParams }: PageProps) {
           <label className="text-sm font-bold">Chassis annotation
             <input name="chassis" defaultValue={chassis} placeholder="e.g. BL21(DE3)" className="mt-2 block w-full border border-border bg-hero-bg px-4 py-3 dark:border-dark_border dark:bg-dark_b" />
           </label>
-          <label className="text-sm font-bold">Min length
-            <input name="minLength" defaultValue={minLength} type="number" min="0" className="mt-2 block w-full border border-border bg-hero-bg px-4 py-3 dark:border-dark_border dark:bg-dark_b" />
-          </label>
-          <label className="text-sm font-bold">Max length
-            <input name="maxLength" defaultValue={maxLength} type="number" min="0" className="mt-2 block w-full border border-border bg-hero-bg px-4 py-3 dark:border-dark_border dark:bg-dark_b" />
-          </label>
-          <label className="text-sm font-bold">Min reactions
-            <input name="minReactions" defaultValue={minReactions} type="number" min="0" className="mt-2 block w-full border border-border bg-hero-bg px-4 py-3 dark:border-dark_border dark:bg-dark_b" />
-          </label>
-          <label className="text-sm font-bold">Min annotation richness
-            <input name="minEvidenceScore" defaultValue={minEvidenceScore} type="number" min="0" max="100" placeholder="0-100" className="mt-2 block w-full border border-border bg-hero-bg px-4 py-3 dark:border-dark_border dark:bg-dark_b" />
-          </label>
-          <label className="text-sm font-bold">Min structure score
-            <input name="minStructureConfidenceScore" defaultValue={minStructureConfidenceScore} type="number" min="0" max="100" placeholder="0-100" className="mt-2 block w-full border border-border bg-hero-bg px-4 py-3 dark:border-dark_border dark:bg-dark_b" />
-          </label>
-          <div className="flex items-end gap-3">
+          <div className="mt-1 md:col-span-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {numericRanges.map(range => <BrowseNumberRange key={range.min.name} {...range} />)}
+            </div>
+            <p className="mt-2 text-xs text-muted dark:text-white/60">Leave either limit blank to keep that end open.</p>
+          </div>
+          <div className="flex items-end justify-end gap-2 md:col-span-3">
             <button className="rounded-xl bg-primary px-5 py-3 font-bold text-white">Apply</button>
             <a href="/enzymes" className="rounded-xl border border-border px-5 py-3 font-bold dark:border-dark_border">Reset</a>
           </div>
         </form>
       </details>
+      {kineticSelection ? <p className="mb-4 border-l-4 border-primary bg-primary/5 px-4 py-3 text-sm leading-6" data-kinetic-browse-scope>
+        <strong>{kineticTypeLabel(kineticType)} · {kineticSourceLabel(kineticSource)}</strong><br />
+        Kinetic chart selection: {kineticSelection.records.toLocaleString()} parameter records across {kineticSelection.enzymes.toLocaleString()} enzyme records, before additional enzyme filters. Sources use each enzyme record&apos;s recorded organism.
+        {" "}<Link className="font-bold text-primary hover:underline" href="/statistics#kinetics-statistics">Back to kinetic statistics →</Link>
+      </p> : null}
+      <ActiveBrowseFilters entity="enzymes" params={params} />
 
-      <DataListControls
-        tableId="enzymes-table"
-        exportType="enzymes"
-        total={result.total}
-        page={result.page}
-        pageSize={result.pageSize}
-        totalPages={result.totalPages}
-        columns={enzymeListColumns}
-        storageVersion="compact-core-v3"
-      />
+      {result ? (
+        <>
+          <DataListControls
+            tableId="enzymes-table"
+            exportType="enzymes"
+            total={result.total}
+            page={result.page}
+            pageSize={result.pageSize}
+            totalPages={result.totalPages}
+            columns={enzymeListColumns}
+            exportOrder={{ sort, dir }}
+            storageVersion="compact-core-v3"
+          />
 
-      <div>
-        {(organism || reactionId || chassis) ? (
-          <div className="mb-4 flex flex-wrap gap-3 text-sm font-semibold">
-            {reactionId ? <span className="rounded-full bg-hero-bg px-4 py-2 text-primary dark:bg-dark_b">Reaction: {reactionId}</span> : null}
-            {organism ? <span className="rounded-full bg-hero-bg px-4 py-2 text-primary dark:bg-dark_b">Source organism: {organism}</span> : null}
-            {chassis ? <span className="rounded-full bg-hero-bg px-4 py-2 text-primary dark:bg-dark_b">Chassis: {chassis}</span> : null}
+          <div>
+            {sort === "kinetics_pdb" ? (
+              <p className="mb-2 text-xs text-muted dark:text-white/60">Kinetics and PDB first, then annotation richness.</p>
+            ) : (
+              <Link
+                href={{ pathname: "/enzymes", query: { ...params, sort: "kinetics_pdb", dir: "desc", page: "1" } }}
+                className="mb-2 inline-block text-xs font-semibold text-primary hover:underline"
+              >
+                Sort with kinetics and PDB first
+              </Link>
+            )}
+            <EnzymeTable enzymes={result.rows} tableId="enzymes-table" sort={sortConfig} />
           </div>
-        ) : null}
-        <EnzymeTable enzymes={enzymes} tableId="enzymes-table" sort={sortConfig} />
-      </div>
+        </>
+      ) : null}
     </main>
   );
 }

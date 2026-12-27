@@ -1,0 +1,10 @@
+Step or evidence	Observation	Interpretation and scope	Source
+Planner input	Acetic acid, CC(=O)O	RetroBioCat returned five proposals with a maximum of two steps. No starting compound was specified.	http://reactenzdb.lin-group.cn/tools
+Selected route	Ethanol → acetaldehyde → acetic acid	Ranked fourth among five proposals. The route is shown in the direction of synthesis.	Query archive (planner.json) Data release catalogue
+Step 1 R07293	ethanol + NAD⁺ → acetaldehyde + NADH + H⁺	Three candidate enzymes, including E118583 (Q8GIX7), alcohol dehydrogenase (ADH) from Moraxella sp. TAE123.	http://reactenzdb.lin-group.cn/reactions/R07293
+Step 2 R12950	acetaldehyde + NAD⁺ + H₂O → acetate + NADH + 2 H⁺	Fourteen candidates, including E032445 (P00352), human ALDH1A1. Acetic acid was normalized to acetate for matching.	http://reactenzdb.lin-group.cn/reactions/R12950
+ADH assay	Purified NAD⁺-dependent ADH oxidized ethanol.	Ethanol gave the highest rate among the substrates tested. The assay was verified independently in the original study.	PMID 9660191
+ALDH1A1 assay	Acetaldehyde Km = 238.2 ± 12.9 µM.	The authors monitored NADH at 340 nm using purified recombinant enzyme (Table 1 of the independent study).	PMID 19296407
+ALDH1A1 expression	E. coli C41(DE3), pET20b-derived vector. No tag was reported for human ALDH1A1.	ReactEnzDB record XC599426ff1900a99d35fc incorporates the host and tag corrections. The His tag described in the paper applies to rat ALDH1A2.	http://reactenzdb.lin-group.cn/expression-evidence/record/XC599426ff1900a99d35fc PMID 23220587
+Model direction	Step 1, 11/30 models Step 2, 12/30 models Both steps, 7/30 models	Flux bounds allowed both reactions in the requested direction in the seven models in part B. The repeat query returned the same set.	Query archive (models.json)
+Chemical connection	Acetaldehyde, CHEBI:15343	The steps share acetaldehyde. Compartment compatibility, transport and flux were not tested.	Query archive (models.json)

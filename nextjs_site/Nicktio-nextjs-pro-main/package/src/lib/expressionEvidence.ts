@@ -1,11 +1,10 @@
-import { releasePath } from "@/lib/paths";
 import fs from "node:fs";
 import path from "node:path";
 import { parseSearchQuery } from "@/lib/reactenzdb";
 import { querySqliteParams, querySqliteStable } from "@/lib/sqlite";
 
 export const EXPRESSION_EVIDENCE_DB = path.resolve(
-  process.env.REACTENZDB_EXPRESSION_EVIDENCE_DB ?? releasePath("expression/expression_evidence.sqlite"),
+  process.env.REACTENZDB_EXPRESSION_EVIDENCE_DB ?? path.resolve(process.cwd(), "../../../expression_work/expression_evidence.sqlite"),
 );
 
 export type ExpressionEvidenceOverview = {
@@ -15,6 +14,9 @@ export type ExpressionEvidenceOverview = {
   text_recovery_needed: number;
   articles_with_candidates: number;
   total_candidates: number;
+  temperature_records: number;
+  time_records: number;
+  activity_records: number;
   exact_enzyme_candidates: number;
   active_candidates: number;
   soluble_candidates: number;
@@ -49,7 +51,6 @@ export type ExpressionArticleRow = {
   inactive_candidate_count: number;
   soluble_candidate_count: number;
   insoluble_candidate_count: number;
-  max_candidate_confidence: number | null;
   qc_flag_count: number;
   critical_flagged_candidate_count: number;
   high_flagged_candidate_count: number;
@@ -68,7 +69,6 @@ export type ExpressionCandidateRow = {
   expression_mode: string;
   enzyme_identity_status: string;
   evidence_type_candidate: string;
-  confidence: number;
   expression_detected: string;
   solubility: string;
   activity: string;
@@ -123,12 +123,28 @@ export type ExpressionQcFlag = {
   details_json: string;
 };
 
+export type ExpressionConstructReview = {
+  construct_review_id: string; candidate_id: string; biopart_id: string;
+  parent_accession: string | null; label: string; vector: string | null;
+  tag: string | null; reported_host: string | null; residue_start: number | null;
+  residue_end: number | null; sequence_scope: string; sequence_identity_status: string;
+  evidence_locators_json: string; revision: string;
+};
+export type ExpressionPairReview = {
+  candidate_id: string; biopart_id: string; target_status: string; construct_status: string;
+  sequence_identity_status: string; summary: string; source_url: string;
+  evidence_anchors_json: string; source_sha256: string; text_sha256: string;
+  review_method: string; revision: string;
+};
+
 export type ExpressionArticleBundle = {
   article: ExpressionArticleRow;
   candidates: ExpressionCandidateRow[];
   links: ExpressionCandidateLink[];
   spans: ExpressionCandidateSpan[];
   qcFlags: ExpressionQcFlag[];
+  constructs: ExpressionConstructReview[];
+  pairReviews: ExpressionPairReview[];
 };
 
 export type ExpressionSourceOrganismLink = {
@@ -142,6 +158,8 @@ export type ExpressionEvidenceRecord = {
   links: ExpressionCandidateLink[];
   spans: ExpressionCandidateSpan[];
   qcFlags: ExpressionQcFlag[];
+  constructs: ExpressionConstructReview[];
+  pairReviews: ExpressionPairReview[];
   sourceOrganisms: ExpressionSourceOrganismLink[];
 };
 
@@ -181,6 +199,9 @@ export function getExpressionEvidenceOverview(): ExpressionEvidenceOverview | nu
       SUM(fulltext_status='full_text_available_text_recovery_needed') text_recovery_needed,
       SUM(expression_candidate_count>0) articles_with_candidates,
       SUM(expression_candidate_count) total_candidates,
+      (SELECT COUNT(*) FROM expression_evidence_candidates WHERE expression_temperature_c IS NOT NULL) temperature_records,
+      (SELECT COUNT(*) FROM expression_evidence_candidates WHERE trim(expression_time_text) NOT IN ('','not_reported')) time_records,
+      (SELECT COUNT(*) FROM expression_evidence_candidates WHERE trim(activity) NOT IN ('','not_reported')) activity_records,
       SUM(exact_enzyme_candidate_count) exact_enzyme_candidates,
       SUM(active_candidate_count) active_candidates,
       SUM(soluble_candidate_count) soluble_candidates,
@@ -190,12 +211,12 @@ export function getExpressionEvidenceOverview(): ExpressionEvidenceOverview | nu
   `)[0] ?? null;
 }
 
-export function getExpressionHosts(limit = 80): Array<{ host_name: string; article_count: number; candidate_count: number }> {
+export function getExpressionHosts(limit = 500): Array<{ host_name: string; article_count: number; candidate_count: number }> {
   if (!expressionEvidenceAvailable()) return [];
   return querySqliteParams(EXPRESSION_EVIDENCE_DB, `
     SELECT host_name,COUNT(DISTINCT pmid) article_count,COUNT(*) candidate_count
     FROM expression_evidence_candidates
-    GROUP BY host_name ORDER BY candidate_count DESC,host_name LIMIT ?
+    WHERE trim(host_name) <> '' GROUP BY host_name ORDER BY candidate_count DESC,host_name LIMIT ?
   `, [Math.max(1, Math.min(limit, 500))]);
 }
 
@@ -230,7 +251,7 @@ export function searchExpressionArticles(filters: ExpressionArticleSearch = {}):
   const params: Array<string | number> = [];
   const q = filters.q?.trim();
   if (q) {
-    const parsed = parseSearchQuery(q);
+    const parsed = /^\d{5,8}$/.test(q) ? { kind: "pmid" as const, value: q } : parseSearchQuery(q);
     if (parsed.kind === "pmid") {
       where.push("CAST(a.pmid AS TEXT) = ?");
       params.push(parsed.value);
@@ -267,7 +288,7 @@ export function searchExpressionArticles(filters: ExpressionArticleSearch = {}):
   const page = Math.max(1, Math.min(Number(filters.page) || 1, totalPages));
   const sortMap: Record<string, string> = {
     pmid: "CAST(a.pmid AS INTEGER)", title: "a.title", journal: "a.journal",
-    candidates: "a.expression_candidate_count", confidence: "a.max_candidate_confidence",
+    candidates: "a.expression_candidate_count",
     enzymes: "a.reactenz_enzyme_count", reactions: "a.reaction_count", qc: "a.qc_flag_count",
   };
   const orderBy = sortMap[filters.sort ?? "candidates"] ?? sortMap.candidates;
@@ -277,7 +298,7 @@ export function searchExpressionArticles(filters: ExpressionArticleSearch = {}):
            a.fulltext_source_channel,a.extraction_status,a.legacy_annotation_count,a.reactenz_enzyme_count,
            a.reaction_count,a.legacy_host_count,a.expression_candidate_count,a.e1_count,a.e2_count,a.e3_count,a.e4_count,
            a.active_candidate_count,a.inactive_candidate_count,a.soluble_candidate_count,a.insoluble_candidate_count,
-           a.max_candidate_confidence,a.qc_flag_count,a.critical_flagged_candidate_count,a.high_flagged_candidate_count,
+           a.qc_flag_count,a.critical_flagged_candidate_count,a.high_flagged_candidate_count,
            a.evidence_interpretation
     FROM article_master_correspondence a ${sqlWhere}
     ORDER BY ${orderBy} ${dir},CAST(a.pmid AS INTEGER) DESC LIMIT ? OFFSET ?
@@ -285,27 +306,39 @@ export function searchExpressionArticles(filters: ExpressionArticleSearch = {}):
   return { rows, total, page, pageSize, totalPages };
 }
 
+// Keep the internal ordering signal out of all public results, including server-rendered page data.
+const publicCandidateFields = `candidate_id,document_id,pmid,doi,host_id,host_name,host_match_text,source_organism,
+  expression_mode,enzyme_identity_status,evidence_type_candidate,expression_detected,solubility,activity,
+  purification,localization,vector,promoter,tag,strain_or_cell_line,inducer,induction_condition,
+  expression_temperature_c,expression_time_text,cofactor_supplementation,yield_text,conversion_text,
+  negative_result_text,success_interpretation,curation_status,primary_span_id,mapping_details_json,extraction_version,created_at`;
+
 export function getExpressionArticle(pmid: string): ExpressionArticleBundle | null {
   if (!expressionEvidenceAvailable()) return null;
   const article = querySqliteParams<ExpressionArticleRow>(EXPRESSION_EVIDENCE_DB, `
     SELECT pmid,doi,pmcid,title,journal,publisher_group,fulltext_status,fulltext_available,fulltext_source_channel,
            extraction_status,legacy_annotation_count,reactenz_enzyme_count,reaction_count,legacy_host_count,
            expression_candidate_count,e1_count,e2_count,e3_count,e4_count,active_candidate_count,inactive_candidate_count,
-           soluble_candidate_count,insoluble_candidate_count,max_candidate_confidence,qc_flag_count,
+           soluble_candidate_count,insoluble_candidate_count,qc_flag_count,
            critical_flagged_candidate_count,high_flagged_candidate_count,evidence_interpretation
     FROM article_master_correspondence WHERE pmid=?
   `, [pmid])[0];
   if (!article) return null;
-  const candidates = querySqliteParams<ExpressionCandidateRow>(EXPRESSION_EVIDENCE_DB, "SELECT * FROM expression_evidence_candidates WHERE pmid=? ORDER BY confidence DESC,candidate_id", [pmid]);
+  const candidates = querySqliteParams<ExpressionCandidateRow>(EXPRESSION_EVIDENCE_DB, `SELECT ${publicCandidateFields} FROM expression_evidence_candidates WHERE pmid=? ORDER BY confidence DESC,candidate_id`, [pmid]);
   const ids = candidates.map((row) => row.candidate_id);
-  if (!ids.length) return { article, candidates, links: [], spans: [], qcFlags: [] };
+  if (!ids.length) return { article, candidates, links: [], spans: [], qcFlags: [], constructs: [], pairReviews: [] };
   const placeholders = ids.map(() => "?").join(",");
   return {
     article,
     candidates,
+    constructs: querySqliteParams<ExpressionConstructReview>(EXPRESSION_EVIDENCE_DB, `SELECT * FROM expression_reviewed_constructs WHERE candidate_id IN (${placeholders}) ORDER BY candidate_id,construct_review_id`, ids),
+    pairReviews: querySqliteParams<ExpressionPairReview>(EXPRESSION_EVIDENCE_DB, `SELECT * FROM expression_construct_pair_review WHERE candidate_id IN (${placeholders}) ORDER BY candidate_id,biopart_id`, ids),
     links: querySqliteParams<ExpressionCandidateLink>(EXPRESSION_EVIDENCE_DB, `SELECT * FROM expression_evidence_candidate_enzyme_links WHERE candidate_id IN (${placeholders}) ORDER BY candidate_id,is_primary DESC,match_score DESC`, ids),
-    spans: querySqliteParams<ExpressionCandidateSpan>(EXPRESSION_EVIDENCE_DB, `SELECT span_id,candidate_id,section,page_or_table,paragraph_or_locator,evidence_text,evidence_text_sha256,extraction_method FROM expression_evidence_candidate_spans WHERE candidate_id IN (${placeholders}) ORDER BY candidate_id,span_id`, ids),
-    qcFlags: querySqliteParams<ExpressionQcFlag>(EXPRESSION_EVIDENCE_DB, `SELECT candidate_id,flag_code,severity,details_json FROM expression_evidence_candidate_qc_flags WHERE candidate_id IN (${placeholders}) ORDER BY candidate_id,CASE severity WHEN 'critical' THEN 1 WHEN 'high' THEN 2 ELSE 3 END,flag_code`, ids),
+    spans: querySqliteParams<ExpressionCandidateSpan>(EXPRESSION_EVIDENCE_DB, `SELECT s.span_id,s.candidate_id,s.section,s.page_or_table,s.paragraph_or_locator,s.evidence_text,s.evidence_text_sha256,s.extraction_method FROM expression_evidence_candidate_spans s JOIN expression_evidence_candidates c ON c.candidate_id=s.candidate_id WHERE s.candidate_id IN (${placeholders}) ORDER BY s.candidate_id,CASE WHEN s.extraction_method='targeted_primary_text_field_check_ai' THEN 0 ELSE 1 END,CASE WHEN s.span_id=c.primary_span_id THEN 0 ELSE 1 END,s.paragraph_or_locator,s.span_id`, ids),
+    qcFlags: querySqliteParams<ExpressionQcFlag>(EXPRESSION_EVIDENCE_DB, `SELECT candidate_id,
+      CASE WHEN flag_code='LOW_CONFIDENCE' THEN 'SOURCE_TEXT_REVIEW_RECOMMENDED' ELSE flag_code END AS flag_code,
+      severity,CASE WHEN flag_code='LOW_CONFIDENCE' THEN '{}' ELSE details_json END AS details_json
+      FROM expression_evidence_candidate_qc_flags WHERE candidate_id IN (${placeholders}) ORDER BY candidate_id,CASE severity WHEN 'critical' THEN 1 WHEN 'high' THEN 2 ELSE 3 END,flag_code`, ids),
   };
 }
 
@@ -313,7 +346,7 @@ export function getExpressionEvidenceRecord(candidateId: string): ExpressionEvid
   if (!expressionEvidenceAvailable()) return null;
   const candidate = querySqliteParams<ExpressionCandidateRow>(
     EXPRESSION_EVIDENCE_DB,
-    "SELECT * FROM expression_evidence_candidates WHERE candidate_id=? LIMIT 1",
+    `SELECT ${publicCandidateFields} FROM expression_evidence_candidates WHERE candidate_id=? LIMIT 1`,
     [candidateId],
   )[0];
   if (!candidate) return null;
@@ -322,6 +355,8 @@ export function getExpressionEvidenceRecord(candidateId: string): ExpressionEvid
   return {
     article: bundle.article,
     candidate,
+    constructs: bundle.constructs.filter((r) => r.candidate_id === candidateId),
+    pairReviews: bundle.pairReviews.filter((r) => r.candidate_id === candidateId),
     links: bundle.links.filter((link) => link.candidate_id === candidateId),
     spans: bundle.spans.filter((span) => span.candidate_id === candidateId),
     qcFlags: bundle.qcFlags.filter((flag) => flag.candidate_id === candidateId),
@@ -350,6 +385,8 @@ function getContextBundles(rows: ContextCandidate[]): ExpressionArticleBundle[] 
     if (!bundle) return [];
     return [{
       ...bundle,
+      constructs: bundle.constructs.filter((r) => candidateIds.has(r.candidate_id)),
+      pairReviews: bundle.pairReviews.filter((r) => candidateIds.has(r.candidate_id)),
       candidates: bundle.candidates.filter((candidate) => candidateIds.has(candidate.candidate_id)),
       links: bundle.links.filter((link) => candidateIds.has(link.candidate_id)),
       spans: bundle.spans.filter((span) => candidateIds.has(span.candidate_id)),

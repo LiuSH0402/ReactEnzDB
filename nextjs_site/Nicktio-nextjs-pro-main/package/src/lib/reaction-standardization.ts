@@ -1,16 +1,18 @@
-import { releasePath } from "@/lib/paths";
+import { balanceFilterClause, standardizationFilterError } from "@/lib/balance-display";
 import path from "node:path";
 import { querySqlite, querySqliteParams } from "@/lib/sqlite";
 
 const DB_PATH = process.env.REACTENZDB_REACTION_STANDARDIZATION_DB
   ? path.resolve(process.env.REACTENZDB_REACTION_STANDARDIZATION_DB)
-  : releasePath("reaction_standardization.sqlite");
+  : path.resolve(process.cwd(), "../../../web_release/reaction_standardization.sqlite");
 
 export type ReactionStandardizationSummary = {
   reaction_id: string;
   reactenz_reaction_id: string;
   source_equation: string | null;
   source_direction: string | null;
+  display_direction: string | null;
+  direction_reference: string | null;
   canonical_reactants_smiles: string | null;
   canonical_products_smiles: string | null;
   canonical_reaction_smiles: string | null;
@@ -132,6 +134,7 @@ export type AtomMapping = {
   atom_mapped_reaction_smiles: string | null;
   mapping_method: string;
   mapping_source: string;
+  source_to_display_orientation: string;
   mapped_atom_count: number | null;
   unmapped_atom_count: number | null;
   conserved_atom_fraction: number | null;
@@ -186,21 +189,17 @@ function parseJson<T>(value: string | null | undefined, fallback: T): T {
   }
 }
 
-const MASS_STATUSES = new Set(["balanced", "hydrogen_only_imbalance", "unbalanced", "unknown_missing_structure"]);
-const CHARGE_STATUSES = new Set(["balanced", "unbalanced", "unknown_missing_structure"]);
 const STEREO_STATUSES = new Set(["complete_or_not_applicable", "incomplete_unspecified", "unknown_missing_structure"]);
 const STRUCTURE_STATUSES = new Set(["complete", "partial_generic_structure", "partial_missing_structure", "missing"]);
 
 export function getReactionIdsByStandardizationFilters(filters: ReactionStandardizationFilters): string[] | null {
+  const invalid = standardizationFilterError(filters);
+  if (invalid) throw new Error(invalid);
   const clauses: string[] = [];
   const params: Array<string | number> = [];
-  if (filters.massBalance && MASS_STATUSES.has(filters.massBalance)) {
-    clauses.push("EXISTS (SELECT 1 FROM balance_results b WHERE b.reaction_id=i.reaction_id AND b.balance_context='full_explicit' AND b.mass_balance_status=?)");
-    params.push(filters.massBalance);
-  }
-  if (filters.chargeBalance && CHARGE_STATUSES.has(filters.chargeBalance)) {
-    clauses.push("EXISTS (SELECT 1 FROM balance_results b WHERE b.reaction_id=i.reaction_id AND b.balance_context='full_explicit' AND b.charge_balance_status=?)");
-    params.push(filters.chargeBalance);
+  for (const [dimension, value] of [["mass", filters.massBalance], ["charge", filters.chargeBalance]] as const) {
+    const clause = value ? balanceFilterClause(dimension, value) : null;
+    if (clause) { clauses.push(clause.sql); params.push(...clause.params); }
   }
   if (filters.stereoStatus && STEREO_STATUSES.has(filters.stereoStatus)) {
     clauses.push("s.stereo_completeness_status=?");
@@ -247,7 +246,7 @@ export function getReactionStandardizationFacets(reactionIds: string[]): Map<str
 
 export function getReactionStandardizationBundle(reactionId: string): ReactionStandardizationBundle | null {
   const summaries = querySqliteParams<ReactionStandardizationSummary>(DB_PATH, `
-    SELECT i.reaction_id,i.reactenz_reaction_id,i.source_equation,i.source_direction,
+    SELECT i.reaction_id,i.reactenz_reaction_id,i.source_equation,i.source_direction,i.display_direction,i.direction_reference,
            s.canonical_reactants_smiles,s.canonical_products_smiles,s.canonical_reaction_smiles,
            s.directionless_reaction_key,s.directional_reaction_key,
            s.directionless_reaction_key_no_stereo,s.directional_reaction_key_no_stereo,

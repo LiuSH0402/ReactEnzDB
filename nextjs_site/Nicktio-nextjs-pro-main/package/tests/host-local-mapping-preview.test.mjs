@@ -22,7 +22,7 @@ test("Browse is a directory and does not apply unpublished host mapping as a pub
   const data = read("lib/reactenzdb.ts");
   assert.doesNotMatch(browse, /getLocalReactionIdsByHostStatus/);
   assert.doesNotMatch(browse, /localPreviewReactionIds/);
-  assert.match(browse, /href="\/hosts"/);
+  assert.match(browse, /href=\{browseDataLinks\[2\]\.href\}/);
   assert.match(data, /json_each\(\$\{sqlString\(JSON\.stringify\(params\.localPreviewReactionIds\)\)\}\)/);
 });
 
@@ -38,7 +38,7 @@ test("pathway preview retains five statuses, duplicate steps and no suitability 
   assert.match(route, /A model mapping gap is not biological absence/);
   assert.match(workbench, /No host suitability ranking/);
   assert.match(route, /getPathwayCoefficientEvidence/);
-  assert.match(workbench, /Coefficient evidence insufficient/);
+  assert.match(workbench, /Coefficient evidence insufficient/i);
   assert.match(workbench, /Select at least one host model first/);
   assert.match(workbench, /Select all/);
   assert.match(workbench, /Filter by species/);

@@ -1,14 +1,19 @@
-import { releasePath } from "@/lib/paths";
-import { execFileSync } from "node:child_process";
+import { kineticEnzymeFilterSql } from "./kineticsSankey";
 import { isUniProtAccession } from "./uniprotAccessions";
+import { assertBrowseNumericFilters, browseIntegerError } from "./browseNumericFilters";
+import { alphaFoldAcceptedSql } from "./structureValidity.mjs";
+import { execFileSync } from "node:child_process";
+import { getPythonRuntime } from "@/lib/pythonRuntime";
 import fs from "node:fs";
 import path from "node:path";
-import { querySqlite, querySqliteStable, sqliteFts5Available } from "@/lib/sqlite";
+import { querySqlite, querySqliteStable, querySqliteReleaseSummary, sqliteFts5Available, searchReleaseIndex } from "@/lib/sqlite";
 import {
   getReactionIdsByStandardizationFilters,
   getReactionStandardizationFacets,
   type ReactionStandardizationFilters,
 } from "@/lib/reaction-standardization";
+
+export const browseDefaultSort = { reactions: "evidence_score", enzymes: "kinetics_pdb" } as const;
 
 export type StatMap = Record<string, number>;
 
@@ -41,6 +46,8 @@ export type ReactionRow = {
   reaction_id?: string;
   dataset_level?: string;
   reaction_direction: string | null;
+  source_recorded_direction?: string | null;
+  direction_reference?: string | null;
   reaction_equation_display: string | null;
   enzyme_count: number;
   enzyme_pair_count: number;
@@ -167,6 +174,15 @@ export type EnzymeRow = {
 };
 
 export type KineticRow = {
+  reaction_id?: string | null;
+  value_relation?: string | null;
+  value_lower?: number | null;
+  value_upper?: number | null;
+  assay_construct_status?: string | null;
+  assay_forms_json?: string | null;
+  source_statement_count?: number;
+  source_record_urls_json?: string | null;
+  annotation_scope?: string | null;
   kinetic_id: string;
   biopart_id: string | null;
   reactenz_enzyme_id?: string | null;
@@ -658,6 +674,7 @@ export type StructureSimilarReactionRow = {
   query_count: number;
   matched_compounds: string | null;
   match_methods: string | null;
+  structure_match?: { match_basis: string; orientation: string; direction_status: string; additional_participants: Record<string, Array<{name: string | null; smiles: string}>> };
 };
 
 export type EnzymeCandidateResult = {
@@ -680,9 +697,9 @@ export type ExactRetrosynthesisReactionMatch = {
   query_right_count: number;
 };
 
-const DB_PATH = releasePath("reactenzdb_web.db");
-const RETROSYNTHESIS_LOOKUP_DB_PATH = releasePath("retrosynthesis_reaction_lookup.sqlite");
-const PYTHON_PATH = process.env.REACTENZDB_PYTHON ?? "python";
+const DB_PATH = path.resolve(process.cwd(), "../../../web_release/reactenzdb_web.db");
+const RETROSYNTHESIS_LOOKUP_DB_PATH = path.resolve(process.cwd(), "../../../web_release/retrosynthesis_reaction_lookup.sqlite");
+const PYTHON_PATH = getPythonRuntime();
 const SMILES_SEARCH_SCRIPT = path.resolve(process.cwd(), "scripts/reaction_smiles_search.py");
 const FTS_SEARCH_SCRIPT = path.resolve(process.cwd(), "scripts/sqlite_fts_search.py");
 
@@ -698,6 +715,8 @@ function ftsQuery(value: string): string {
 export type ParsedSearchKind =
   | "empty"
   | "reaction_id"
+  | "reactenz_reaction_id"
+  | "invalid_reaction_identifier"
   | "enzyme_id"
   | "association_id"
   | "ec"
@@ -706,6 +725,7 @@ export type ParsedSearchKind =
   | "uniprot"
   | "chebi"
   | "metacyc"
+  | "mnx"
   | "pmid"
   | "structure"
   | "text";
@@ -719,6 +739,8 @@ export type ParsedSearchQuery = {
 export function parseSearchQuery(raw: string): ParsedSearchQuery {
   const text = raw.trim();
   if (!text) return { raw: text, kind: "empty", value: "" };
+  const reactenz = text.match(/^REACTENZDB\s*:\s*(R\d{3,})$/i);
+  if (reactenz?.[1]) return { raw: text, kind: "reactenz_reaction_id", value: reactenz[1].toUpperCase() };
   if (/^REO\d+/i.test(text)) return { raw: text, kind: "association_id", value: text.toUpperCase() };
   if (/^E\d{4,}$/i.test(text)) return { raw: text, kind: "enzyme_id", value: text.toUpperCase() };
   if (/^R\d{3,}$/i.test(text)) return { raw: text, kind: "reaction_id", value: text.toUpperCase() };
@@ -734,8 +756,14 @@ export function parseSearchQuery(raw: string): ParsedSearchQuery {
   if (chebi?.[1]) return { raw: text, kind: "chebi", value: chebi[1] };
   const pmid = text.match(/^(?:PMID[:\s]+)(\d{5,8})$/i);
   if (pmid?.[1]) return { raw: text, kind: "pmid", value: pmid[1] };
-  const metacyc = text.match(/^(?:METACYC[:\s]*)([A-Z0-9]+(?:-[A-Z0-9]+)+)$/i);
+  const metacyc = text.match(/^METACYC(?:\s*:\s*|\s+)(\S+)$/i)
+    ?? text.match(/^METACYC([A-Z0-9]+(?:-[A-Z0-9]+)+)$/i);
   if (metacyc?.[1]) return { raw: text, kind: "metacyc", value: metacyc[1].toUpperCase() };
+  const mnx = text.match(/^(?:MNXREF\s*:\s*(?:MNXR)?|MNXR(?:\s*:\s*)?)(\d+)$/i);
+  if (mnx?.[1]) return { raw: text, kind: "mnx", value: mnx[1] };
+  if (/^(?:REACTENZDB|RHEA|KEGG|METACYC|MNXREF|MNXR)\s*:/i.test(text)) {
+    return { raw: text, kind: "invalid_reaction_identifier", value: text };
+  }
   if (isUniProtAccession(text)) {
     return { raw: text, kind: "uniprot", value: text.toUpperCase() };
   }
@@ -819,6 +847,28 @@ function reactionMetacycClause(id: string): string {
   return `(wr.metacyc_reaction_id = ${exact})`;
 }
 
+function reactionMnxClause(id: string, reactionId: string): string {
+  const number = id.replace(/^MNXR/i, "");
+  return `EXISTS (
+    SELECT 1 FROM web_mnx_reaction_mappings mnx
+    WHERE mnx.reaction_id = ${reactionId}
+      AND mnx.mnx_reaction_id IN (${sqlString(number)}, ${sqlString(`MNXR${number}`)})
+  )`;
+}
+
+function explicitReactionIdentifierClause(parsed: ParsedSearchQuery, reaction: "wr" | "r"): string {
+  const id = sqlString(parsed.value);
+  switch (parsed.kind) {
+    case "reactenz_reaction_id": return `rid.reactenz_reaction_id = ${id}`;
+    case "rhea": return `${reaction}.rhea_id IN (${id}, ${sqlString(`RHEA:${parsed.value}`)})`;
+    case "kegg": return `${reaction}.kegg_reaction_id = ${id}`;
+    case "metacyc": return `${reaction}.metacyc_reaction_id = ${id}`;
+    case "mnx": return reactionMnxClause(parsed.value, `${reaction}.reaction_id`);
+    case "invalid_reaction_identifier": return "1 = 0";
+    default: return "";
+  }
+}
+
 function reactionPmidClause(pmid: string): string {
   const value = sqlString(pmid);
   return `wr.reaction_id IN (
@@ -836,6 +886,8 @@ function enzymePmidClause(pmid: string): string {
 }
 
 function catalogNameClause(rawQuery: string, nameColumn: string, idColumn: string): string {
+  const id = rawQuery.trim().toUpperCase();
+  if (/^[OC][0-9]+$/.test(id)) return `${idColumn} = ${sqlString(id)}`;
   const parsed = parseSearchQuery(rawQuery);
   if (parsed.kind === "empty") return "";
   if (parsed.kind === "text") {
@@ -878,50 +930,41 @@ function ftsMatchRowids(table: "web_reactions_fts" | "web_enzymes_fts", rawQuery
   const fts = ftsQuery(rawQuery);
   if (!fts) return [];
   if (sqliteFts5Available(DB_PATH)) {
-    return query<{ rowid: number }>(`SELECT rowid FROM ${table} WHERE ${table} MATCH ${sqlString(fts)} LIMIT 2000`).map((row) => Number(row.rowid));
+    return searchReleaseIndex(DB_PATH, table, fts);
   }
   if (!fs.existsSync(FTS_SEARCH_SCRIPT) || !fs.existsSync(PYTHON_PATH)) return null;
-  try {
-    const output = execFileSync(
-      PYTHON_PATH,
-      [FTS_SEARCH_SCRIPT, "--db", DB_PATH, "--table", table, "--query", fts, "--limit", "2000"],
-      { encoding: "utf8", timeout: 8000, maxBuffer: 1024 * 1024 },
-    );
-    return safeJsonParse<{ rowids?: number[] }>(output, { rowids: [] }).rowids ?? [];
-  } catch {
-    return null;
-  }
+  const output = execFileSync(
+    PYTHON_PATH,
+    [FTS_SEARCH_SCRIPT, "--db", DB_PATH, "--table", table, "--query", fts],
+    { encoding: "utf8", timeout: 60000, maxBuffer: 16 * 1024 * 1024 },
+  );
+  return (JSON.parse(output) as { rowids: number[] }).rowids;
 }
 
 function rowidInClause(aliasRowid: string, rowids: number[]): string {
   if (!rowids.length) return "0";
-  return `${aliasRowid} IN (${rowids.join(", ")})`;
+  return `${aliasRowid} IN (SELECT value FROM json_each(${sqlString(JSON.stringify(rowids))}))`;
 }
 
 function reactionTextSearchClause(rawQuery: string): string {
   const parsed = parseSearchQuery(rawQuery);
   if (parsed.kind === "empty") return "";
   if (parsed.kind === "ec") return reactionEcClause(parsed.value);
+  const identifier = explicitReactionIdentifierClause(parsed, "wr");
+  if (identifier) return identifier;
   if (parsed.kind === "reaction_id") {
     const id = sqlString(parsed.value);
     return `(rid.reactenz_reaction_id = ${id} OR wr.reaction_id = ${id} OR wr.kegg_reaction_id = ${id})`;
   }
-  if (parsed.kind === "rhea") {
-    const id = sqlString(parsed.value);
-    const tagged = sqlString(`RHEA:${parsed.value}`);
-    return `(wr.rhea_id = ${id} OR wr.rhea_id = ${tagged})`;
-  }
-  if (parsed.kind === "kegg") {
-    const id = sqlString(parsed.value);
-    return `(wr.kegg_reaction_id = ${id} OR rid.reactenz_reaction_id = ${id})`;
-  }
   if (parsed.kind === "chebi") return reactionChebiClause(parsed.value);
-  if (parsed.kind === "metacyc") return reactionMetacycClause(parsed.value);
   if (parsed.kind === "pmid") return reactionPmidClause(parsed.value);
-  if (parsed.kind === "enzyme_id" || parsed.kind === "uniprot" || parsed.kind === "association_id") return "";
-  if (parsed.kind === "structure") return "";
+  if (parsed.kind === "enzyme_id" || parsed.kind === "uniprot" || parsed.kind === "association_id") {
+    const predicate = reoTextSearchClause(rawQuery);
+    return `wr.reaction_id IN (SELECT re.reaction_id FROM web_reaction_enzymes re LEFT JOIN web_enzyme_ids eid ON eid.biopart_id=re.biopart_id WHERE ${predicate || "0"})`;
+  }
+  // Record searches retain a predicate even for structure-like or unsupported input.
   const fts = ftsQuery(parsed.value);
-  if (!fts) return "";
+  if (!fts) return "0";
   const exact = `rid.reactenz_reaction_id = ${sqlString(rawQuery)} OR wr.reaction_id = ${sqlString(rawQuery)}`;
   const rowids = ftsMatchRowids("web_reactions_fts", parsed.value);
   // web_reactions is a TEMP VIEW under the KEGG projection, so it has no rowid;
@@ -941,9 +984,14 @@ function reactionTextSearchClause(rawQuery: string): string {
 }
 
 function enzymeTextSearchClause(rawQuery: string): string {
+  const sourceParent = resolveSourceEnzymeId(rawQuery);
+  if (sourceParent) return `we.biopart_id = ${sqlString(sourceParent)}`;
   const parsed = parseSearchQuery(rawQuery);
   if (parsed.kind === "empty") return "";
   if (parsed.kind === "ec") return enzymeEcClause(parsed.value);
+  if (parsed.kind === "invalid_reaction_identifier") return "1 = 0";
+  const identifier = explicitReactionIdentifierClause(parsed, "wr");
+  if (identifier) return enzymesLinkedToReactionClause(identifier);
   if (parsed.kind === "enzyme_id") {
     const id = sqlString(parsed.value);
     return `(eid.reactenz_enzyme_id = ${id} OR we.biopart_id = ${id})`;
@@ -959,21 +1007,11 @@ function enzymeTextSearchClause(rawQuery: string): string {
     const id = sqlString(parsed.value);
     return enzymesLinkedToReactionClause(`rid.reactenz_reaction_id = ${id} OR wr.reaction_id = ${id} OR wr.kegg_reaction_id = ${id}`);
   }
-  if (parsed.kind === "rhea") {
-    const id = sqlString(parsed.value);
-    const tagged = sqlString(`RHEA:${parsed.value}`);
-    return enzymesLinkedToReactionClause(`wr.rhea_id = ${id} OR wr.rhea_id = ${tagged}`);
-  }
-  if (parsed.kind === "kegg") {
-    const id = sqlString(parsed.value);
-    return enzymesLinkedToReactionClause(`wr.kegg_reaction_id = ${id} OR rid.reactenz_reaction_id = ${id}`);
-  }
   if (parsed.kind === "chebi") return enzymeChebiClause(parsed.value);
-  if (parsed.kind === "metacyc") return enzymesLinkedToReactionClause(reactionMetacycClause(parsed.value));
   if (parsed.kind === "pmid") return enzymePmidClause(parsed.value);
-  if (parsed.kind === "association_id" || parsed.kind === "structure") return "";
+  if (parsed.kind === "association_id") return `we.biopart_id IN (SELECT biopart_id FROM web_reaction_enzymes WHERE reo_id=${sqlString(parsed.value)})`;
   const fts = ftsQuery(parsed.value);
-  if (!fts) return "";
+  if (!fts) return "0";
   const exact = `eid.reactenz_enzyme_id = ${sqlString(rawQuery)} OR we.biopart_id = ${sqlString(rawQuery)} OR eu.uniprot_accession = ${sqlString(rawQuery)} OR eu.uniprot_entry_name = ${sqlString(rawQuery)}`;
   const rowids = ftsMatchRowids("web_enzymes_fts", parsed.value);
   if (rowids) return `(${rowidInClause("we.rowid", rowids)} OR ${exact})`;
@@ -995,11 +1033,12 @@ function sortDirection(value?: string): "ASC" | "DESC" {
 }
 
 function sortExpression(value: string | undefined, allowed: Record<string, string>, fallback: string): string {
-  return value && allowed[value] ? allowed[value] : fallback;
+  return value && Object.hasOwn(allowed, value) ? allowed[value] : fallback;
 }
 
-function normalizedPage(value?: number): number {
-  return Math.max(1, Math.floor(value ?? 1));
+function normalizedPage(value?: number, maxPage = 1_000_000): number {
+  const page = Number.isFinite(value) ? Math.floor(value as number) : 1;
+  return Math.max(1, Math.min(maxPage, page));
 }
 
 function normalizedPageSize(value?: number): number {
@@ -1013,16 +1052,16 @@ function normalizedExportLimit(value?: number): number {
 
 function normalizedEvidenceScore(value?: string): number | null {
   if (value === undefined || value.trim() === "") return null;
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) return null;
-  return Math.max(0, Math.min(100, Math.floor(parsed)));
+  const error = browseIntegerError(value, 100);
+  if (error) throw new Error(error);
+  return Number(value);
 }
 
 function normalizedNonNegativeInt(value?: string): number | null {
   if (value === undefined || value.trim() === "") return null;
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) return null;
-  return Math.max(0, Math.floor(parsed));
+  const error = browseIntegerError(value, Number.MAX_SAFE_INTEGER);
+  if (error) throw new Error(error);
+  return Number(value);
 }
 
 function paged<T>(rows: T[], total: number, page: number, pageSize: number): PagedResult<T> {
@@ -1041,6 +1080,20 @@ function count(sql: string): number {
 
 function query<T>(sql: string): T[] {
   return querySqlite<T>(DB_PATH, sql);
+}
+
+export function getReactionBrowseMaxima() {
+  return querySqliteStable<{ enzymes: number; kinetics: number }>(DB_PATH, `
+    SELECT COALESCE(MAX(enzyme_count), 0) AS enzymes, COALESCE(MAX(kinetics_count), 0) AS kinetics
+    FROM web_reactions
+  `)[0];
+}
+
+export function getEnzymeBrowseMaxima() {
+  return querySqliteStable<{ length: number; reactions: number }>(DB_PATH, `
+    SELECT COALESCE(MAX(sequence_length), 0) AS length, COALESCE(MAX(reaction_count), 0) AS reactions
+    FROM web_enzymes
+  `)[0];
 }
 
 export function getReportedExperimentalObservations(biopartId: string) {
@@ -1071,11 +1124,29 @@ export function imageUrl(imagePath: string | null): string | null {
 
 export function getStats(): StatMap {
   const rows = querySqliteStable<{ metric: string; value: string }>(DB_PATH, "SELECT metric, value FROM web_stats");
-  return Object.fromEntries(rows.map((row) => [row.metric, Number(row.value)]));
+  const stats = Object.fromEntries(rows.map((row) => [row.metric, Number(row.value)]));
+  // This metric describes the public view, including the same source exclusions
+  // as list/detail queries and downloadable tables.
+  stats.field_level_evidences = querySqliteStable<{ total: number }>(DB_PATH, "SELECT COUNT(*) AS total FROM web_attribute_evidences")[0].total;
+  return stats;
+}
+
+export function getReactionEnzymeDistribution() {
+  const frequencies = querySqliteStable<{ enzyme_count: number; reactions: number }>(DB_PATH, `
+    SELECT enzyme_count, COUNT(*) AS reactions
+    FROM web_reactions
+    GROUP BY enzyme_count
+  `);
+  const bounds = [[0, 0], [1, 1], [2, 5], [6, 10], [11, null]] as const;
+  return bounds.map(([min, max]) => ({
+    min, max,
+    reactions: frequencies.reduce((sum, row) =>
+      row.enzyme_count >= min && (max === null || row.enzyme_count <= max) ? sum + row.reactions : sum, 0),
+  }));
 }
 
 export function getMethodologyQaStats(): MethodologyQaStats {
-  const base = querySqliteStable<{
+  const base = querySqliteReleaseSummary<{
     reactions: number;
     gold: number;
     silver: number;
@@ -1106,7 +1177,7 @@ export function getMethodologyQaStats(): MethodologyQaStats {
         + (SELECT COALESCE(SUM(n - 1), 0) FROM (SELECT COUNT(*) AS n FROM web_reaction_enzymes GROUP BY reaction_id, biopart_id, COALESCE(organism, '') HAVING COUNT(*) > 1))
         AS integrity_failures
   `)[0];
-  const tiers = querySqliteStable<{ entity_type: string; evidence_tier: string; count: number }>(DB_PATH, `
+  const tiers = querySqliteReleaseSummary<{ entity_type: string; evidence_tier: string; count: number }>(DB_PATH, `
     SELECT entity_type, evidence_tier, COUNT(*) AS count
     FROM web_evidence_scores
     GROUP BY entity_type, evidence_tier
@@ -1164,7 +1235,8 @@ export function searchReactions(params: {
   atomMapped?: boolean;
   conflictFree?: boolean;
   localPreviewReactionIds?: string[];
-  chassisLabels?: string[];
+  organismId?: string;
+  chassisId?: string;
   exactContext?: boolean;
   skipTotal?: boolean;
 }): ReactionRow[] {
@@ -1172,6 +1244,7 @@ export function searchReactions(params: {
 }
 
 export function searchReactionsPage(params: {
+  offset?: number;
   q?: string;
   dataset?: string;
   direction?: string;
@@ -1206,10 +1279,13 @@ export function searchReactionsPage(params: {
   atomMapped?: boolean;
   conflictFree?: boolean;
   localPreviewReactionIds?: string[];
-  chassisLabels?: string[];
+  organismId?: string;
+  chassisId?: string;
   exactContext?: boolean;
   skipTotal?: boolean;
 }): PagedResult<ReactionRow> {
+  const maxima = getReactionBrowseMaxima();
+  assertBrowseNumericFilters(params, { Enzymes: maxima.enzymes, Kinetics: maxima.kinetics });
   const clauses: string[] = [];
   const rawQuery = params.q?.trim() ?? "";
   const textClause = rawQuery ? reactionTextSearchClause(rawQuery) : "";
@@ -1235,11 +1311,7 @@ export function searchReactionsPage(params: {
   }
   if (params.mnx) {
     const mnx = exactFilterValue(String(params.mnx), /^(?:MNXR[:\s]*)/i);
-    clauses.push(`EXISTS (
-      SELECT 1 FROM web_mnx_reaction_mappings mnx
-      WHERE mnx.reaction_id = wr.reaction_id
-        AND (mnx.mnx_reaction_id = ${sqlString(mnx)} OR mnx.mnx_reaction_id = ${sqlString(`MNXR${mnx.replace(/^MNXR/i, "")}`)})
-    )`);
+    clauses.push(reactionMnxClause(mnx, "wr.reaction_id"));
   }
   const reactionRanges: Array<[string, string | undefined, ">=" | "<="]> = [
     ["wr.enzyme_count", params.minEnzymes, ">="],
@@ -1259,6 +1331,20 @@ export function searchReactionsPage(params: {
   if (minEvidenceScore !== null) clauses.push(`COALESCE(es.evidence_score, 0) >= ${minEvidenceScore}`);
   const maxEvidenceScore = normalizedEvidenceScore(params.maxEvidenceScore);
   if (maxEvidenceScore !== null) clauses.push(`COALESCE(es.evidence_score, 0) <= ${maxEvidenceScore}`);
+  if (params.organismId) {
+    clauses.push(`wr.reaction_id IN (
+      SELECT re.reaction_id FROM web_reaction_enzymes re
+      JOIN web_organism_ids oid ON oid.organism = re.organism
+      WHERE oid.reactenz_organism_id = ${sqlString(params.organismId)}
+    )`);
+  }
+  if (params.chassisId) {
+    clauses.push(`wr.reaction_id IN (
+      SELECT cr.reaction_id FROM web_chassis_records cr
+      JOIN web_chassis_ids cid ON cid.label = cr.chassis_label
+      WHERE cid.reactenz_chassis_id = ${sqlString(params.chassisId)}
+    )`);
+  }
   if (params.organism) {
     const organismMatch = params.exactContext
       ? `= ${sqlString(params.organism)}`
@@ -1275,12 +1361,6 @@ export function searchReactionsPage(params: {
     clauses.push(`wr.reaction_id IN (
       SELECT DISTINCT reaction_id FROM web_chassis_records
       WHERE chassis_label ${chassisMatch}
-    )`);
-  }
-  if (params.chassisLabels?.length) {
-    clauses.push(`wr.reaction_id IN (
-      SELECT DISTINCT reaction_id FROM web_chassis_records
-      WHERE chassis_label IN (SELECT value FROM json_each(${sqlString(JSON.stringify(params.chassisLabels))}))
     )`);
   }
   if (params.localPreviewReactionIds) {
@@ -1307,8 +1387,6 @@ export function searchReactionsPage(params: {
   }
   const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
   const pageSize = params.limit ? normalizedExportLimit(params.limit) : normalizedPageSize(params.pageSize);
-  const page = normalizedPage(params.page);
-  const offset = (page - 1) * pageSize;
   const completenessOrder = `(
     CASE WHEN wr.all_participants_have_smiles = 1 THEN 8 ELSE 0 END +
     CASE WHEN COALESCE(wr.smiles_count, 0) > 0 THEN 2 ELSE 0 END +
@@ -1340,8 +1418,16 @@ export function searchReactionsPage(params: {
     missing_smiles: "wr.missing_smiles_count",
     ec: "wr.ec_number",
     rhea: "wr.rhea_id",
+    kegg: "NULLIF(TRIM(wr.kegg_reaction_id), '') COLLATE NOCASE",
+    metacyc: "NULLIF(TRIM(wr.metacyc_reaction_id), '') COLLATE NOCASE",
+    // The smallest numeric MNXR identifier is displayed first on multi-mapped rows.
+    mnxref: `(SELECT MIN(CAST(SUBSTR(m.mnx_reaction_id, 5) AS INTEGER))
+              FROM web_mnx_reaction_mappings m WHERE m.reaction_id = wr.reaction_id)`,
   }, completenessOrder);
   const dir = sortDirection(params.dir);
+  const identifierSort = ["kegg", "metacyc", "mnxref"].includes(params.sort ?? "");
+  const nulls = identifierSort ? " NULLS LAST" : "";
+  const tieBreaker = identifierSort || params.sort === "evidence_score" ? "rid.reactenz_reaction_id" : "wr.reaction_id";
   const total = params.skipTotal ? 0 : count(`
       SELECT COUNT(*) AS total
       FROM web_reactions wr
@@ -1349,15 +1435,19 @@ export function searchReactionsPage(params: {
       LEFT JOIN web_evidence_scores es ON es.entity_type = 'reaction' AND es.entity_id = wr.reaction_id
       ${where}
     `);
+  const page = normalizedPage(params.page, params.skipTotal ? undefined : Math.max(1, Math.ceil(total / pageSize)));
+  const offset = Number.isSafeInteger(params.offset) && Number(params.offset) >= 0 ? Number(params.offset) : (page - 1) * pageSize;
   const columns = `
     SELECT rid.reactenz_reaction_id,wr.reaction_id,wr.dataset_level,wr.reaction_direction,wr.reaction_equation_display,
            wr.enzyme_count, wr.enzyme_pair_count, wr.kinetics_count, wr.all_participants_have_smiles,
            wr.participant_count, wr.smiles_count, wr.missing_smiles_count,
            wr.ec_number, wr.rhea_id, wr.kegg_reaction_id, wr.metacyc_reaction_id,
            (
-             SELECT GROUP_CONCAT(DISTINCT mnx.mnx_reaction_id)
-             FROM web_mnx_reaction_mappings mnx
-             WHERE mnx.reaction_id = wr.reaction_id
+             SELECT GROUP_CONCAT(mnx_reaction_id) FROM (
+               SELECT DISTINCT mnx.mnx_reaction_id
+               FROM web_mnx_reaction_mappings mnx WHERE mnx.reaction_id = wr.reaction_id
+               ORDER BY CAST(SUBSTR(mnx.mnx_reaction_id, 5) AS INTEGER), mnx.mnx_reaction_id
+             )
            ) AS mnx_reaction_ids,
            COALESCE(stru.pdb_enzyme_count, 0) AS pdb_enzyme_count,
            COALESCE(stru.alphafold_enzyme_count, 0) AS alphafold_enzyme_count,
@@ -1397,7 +1487,7 @@ export function searchReactionsPage(params: {
       JOIN web_reaction_ids rid ON rid.reaction_id = wr.reaction_id
       LEFT JOIN web_evidence_scores es ON es.entity_type = 'reaction' AND es.entity_id = wr.reaction_id
       ${where}
-      ORDER BY ${orderBy} ${dir}, wr.reaction_id ASC
+      ORDER BY sort_key ${dir}${nulls}, ${tieBreaker} ASC
       LIMIT ${pageSize} OFFSET ${offset}
     )
     ${columns}
@@ -1406,7 +1496,7 @@ export function searchReactionsPage(params: {
     JOIN web_reaction_ids rid ON rid.reaction_id = wr.reaction_id
     LEFT JOIN web_evidence_scores es ON es.entity_type = 'reaction' AND es.entity_id = wr.reaction_id
     ${structureCounts("WHERE re.reaction_id IN (SELECT reaction_id FROM page)")}
-    ORDER BY page.sort_key ${dir}, page.reaction_id ASC
+    ORDER BY page.sort_key ${dir}${nulls}, ${tieBreaker} ASC
   `);
   const standardizationFacets = getReactionStandardizationFacets(rows.map((row) => row.reaction_id ?? ""));
   const enrichedRows = rows.map((row) => {
@@ -1427,6 +1517,33 @@ export function searchReactionsPage(params: {
 }
 
 // Public IDs whose detail pages resolve, using the same joins as getReaction / getEnzyme.
+export function publicIdMap(ids: Set<string>, entity: "reaction" | "enzyme"): Map<string, string> {
+  const [table, key, value] = entity === "reaction"
+    ? ["web_reaction_ids", "reaction_id", "reactenz_reaction_id"]
+    : ["web_enzyme_ids", "biopart_id", "reactenz_enzyme_id"];
+  const keys = Array.from(ids);
+  const mapped = new Map<string, string>();
+  for (let start = 0; start < keys.length; start += 1000) {
+    const batch = keys.slice(start, start + 1000).map(sqlString).join(",");
+    for (const row of query<{ original: string; public_id: string }>(
+      `SELECT ${key} AS original, ${value} AS public_id FROM ${table} WHERE ${key} IN (${batch})`)) {
+      mapped.set(row.original, row.public_id);
+    }
+  }
+  return mapped;
+}
+
+export function sitemapAssociationCount(): number {
+  return querySqliteStable<{ total: number }>(DB_PATH, "SELECT COUNT(reo_id) AS total FROM web_reaction_enzymes")[0].total;
+}
+
+export function listSitemapAssociationIds(limit: number, offset: number): string[] {
+  return querySqliteStable<{ reo_id: string }>(DB_PATH, `
+    SELECT reo_id FROM web_reaction_enzymes WHERE reo_id IS NOT NULL
+    ORDER BY reo_id LIMIT ${Math.trunc(limit)} OFFSET ${Math.trunc(offset)}
+  `).map(row => row.reo_id);
+}
+
 export function listSitemapReactionIds(): string[] {
   return querySqliteStable<{ id: string }>(DB_PATH, `
     SELECT rid.reactenz_reaction_id AS id
@@ -1477,6 +1594,18 @@ export function getReactionCompounds(reactionId: string): CompoundParticipant[] 
   `);
 }
 
+export function getReactionSourceOrganisms(reactionId: string) {
+  return query<{ organism: string; reactenz_organism_id: string | null; association_count: number }>(`
+    SELECT re.organism, oid.reactenz_organism_id, COUNT(*) AS association_count
+    FROM web_reaction_enzymes re
+    JOIN web_enzyme_ids eid ON eid.biopart_id = re.biopart_id
+    LEFT JOIN web_organism_ids oid ON oid.organism = re.organism
+    WHERE re.reaction_id = ${sqlString(reactionId)} AND NULLIF(TRIM(re.organism), '') IS NOT NULL
+    GROUP BY re.organism, oid.reactenz_organism_id
+    ORDER BY association_count DESC, re.organism
+  `);
+}
+
 export function getReactionEnzymes(reactionId: string, limit = 120): EnzymeLink[] {
   return query<EnzymeLink>(`
     SELECT eid.reactenz_enzyme_id, oid.reactenz_organism_id, re.biopart_id, re.enzyme_name, re.gene_name_primary, re.organism,
@@ -1495,15 +1624,21 @@ export function getReactionEnzymes(reactionId: string, limit = 120): EnzymeLink[
 
 export function getReactionKinetics(reactionId: string, limit = 120, offset = 0): KineticRow[] {
   return query<KineticRow>(`
-    SELECT k.kinetic_id, k.biopart_id, eid.reactenz_enzyme_id, k.parameter_type, k.value_text, k.value_numeric, k.unit,
-           k.subject_name, k.condition_text, k.source_db, k.reaction_assignment_status,
-           k.reaction_assignment_method, k.evidence_text, k.pmids_json
+    SELECT k.*, eid.reactenz_enzyme_id
     FROM web_kinetics k
     LEFT JOIN web_enzyme_ids eid ON eid.biopart_id = k.biopart_id
     WHERE k.reaction_id = ${sqlString(reactionId)}
     ORDER BY CASE k.parameter_type WHEN 'kcat' THEN 0 WHEN 'kcat_km' THEN 1 WHEN 'km' THEN 2 ELSE 3 END, k.biopart_id, k.kinetic_id
     LIMIT ${normalizedExportLimit(limit)}
     OFFSET ${Number.isSafeInteger(offset) && offset >= 0 ? offset : 0}
+  `);
+}
+
+export function getAssociationKinetics(reactionId: string, biopartId: string): KineticRow[] {
+  return query<KineticRow>(`
+    SELECT k.* FROM web_kinetics k
+    WHERE k.reaction_id = ${sqlString(reactionId)} AND k.biopart_id = ${sqlString(biopartId)}
+    ORDER BY k.parameter_type, k.kinetic_id
   `);
 }
 
@@ -1766,6 +1901,14 @@ export function getSimilarReactions(reactionId: string, limit = 10): SimilarReac
   return rows;
 }
 
+export type StructureLookupResult = {
+  rows: StructureSimilarReactionRow[];
+  total: number;
+  status?: "ok" | "invalid_input" | "unrecognized_input" | "unavailable";
+  invalid_terms?: Array<{ term: string; side: string; reason: string }>;
+  error?: string;
+};
+
 export function searchReactionsByStructureInput(params: {
   substrates?: string;
   products?: string;
@@ -1773,7 +1916,7 @@ export function searchReactionsByStructureInput(params: {
   limit?: number;
   offset?: number;
   matchMode?: "complete" | "related";
-}): { rows: StructureSimilarReactionRow[]; total: number } {
+}): StructureLookupResult {
   const substrates = params.substrates?.trim() ?? "";
   const products = params.products?.trim() ?? "";
   const query = params.query?.trim() ?? "";
@@ -1805,11 +1948,11 @@ export function searchReactionsByStructureInput(params: {
         maxBuffer: 1024 * 1024 * 32,
       },
     );
-    const parsed = safeJsonParse<{ rows?: StructureSimilarReactionRow[]; total?: number }>(output, { rows: [], total: 0 });
-    const rows = parsed.rows ?? [];
-    return { rows, total: parsed.total ?? rows.length };
+    const parsed = JSON.parse(output) as StructureLookupResult;
+    if (!Array.isArray(parsed.rows) || !Number.isSafeInteger(parsed.total) || parsed.total < 0) throw new Error("Invalid structure response");
+    return parsed;
   } catch {
-    return { rows: [], total: 0 };
+    return { rows: [], total: 0, status: "unavailable", error: "Structure search could not be completed. Please retry." };
   }
 }
 
@@ -1920,6 +2063,8 @@ export function getEcClassReactions(ecNumber: string | null | undefined, exclude
 }
 
 export function searchEnzymes(params: {
+  kineticType?: string;
+  kineticSource?: string;
   q?: string;
   sequenceOnly?: boolean;
   organism?: string;
@@ -1957,7 +2102,9 @@ export function searchEnzymes(params: {
   hasHighConfidenceStructure?: string;
   hasCatalyticSiteSupport?: string;
   minStructureConfidenceScore?: string;
-  chassisLabels?: string[];
+  maxStructureConfidenceScore?: string;
+  organismId?: string;
+  chassisId?: string;
   exactContext?: boolean;
   skipTotal?: boolean;
 }): EnzymeRow[] {
@@ -1965,6 +2112,8 @@ export function searchEnzymes(params: {
 }
 
 export function searchEnzymesPage(params: {
+  kineticType?: string;
+  kineticSource?: string;
   q?: string;
   sequenceOnly?: boolean;
   organism?: string;
@@ -2002,17 +2151,40 @@ export function searchEnzymesPage(params: {
   hasHighConfidenceStructure?: string;
   hasCatalyticSiteSupport?: string;
   minStructureConfidenceScore?: string;
-  chassisLabels?: string[];
+  maxStructureConfidenceScore?: string;
+  organismId?: string;
+  chassisId?: string;
   exactContext?: boolean;
   skipTotal?: boolean;
 }): PagedResult<EnzymeRow> {
+  const maxima = getEnzymeBrowseMaxima();
+  assertBrowseNumericFilters(params, { Length: maxima.length, Reactions: maxima.reactions });
   const clauses: string[] = [];
+  const kineticFilter = kineticEnzymeFilterSql(params.kineticType, params.kineticSource);
+  if (kineticFilter) clauses.push(kineticFilter);
   const rawQuery = params.q?.trim() ?? "";
   const textClause = rawQuery ? enzymeTextSearchClause(rawQuery) : "";
   if (textClause) clauses.push(textClause);
   if (params.sequenceOnly) clauses.push("we.has_sequence = 1");
   if (params.sequence === "yes") clauses.push("we.has_sequence = 1");
   if (params.sequence === "no") clauses.push("we.has_sequence = 0");
+  if (params.organismId) {
+    clauses.push(`we.biopart_id IN (
+      SELECT members.biopart_id FROM (
+        SELECT organism, biopart_id FROM web_reaction_enzymes
+        UNION SELECT organism, biopart_id FROM web_enzymes
+      ) members
+      JOIN web_organism_ids oid ON oid.organism = members.organism
+      WHERE oid.reactenz_organism_id = ${sqlString(params.organismId)}
+    )`);
+  }
+  if (params.chassisId) {
+    clauses.push(`we.biopart_id IN (
+      SELECT cr.biopart_id FROM web_chassis_records cr
+      JOIN web_chassis_ids cid ON cid.label = cr.chassis_label
+      WHERE cid.reactenz_chassis_id = ${sqlString(params.chassisId)}
+    )`);
+  }
   if (params.organism) {
     clauses.push(params.exactContext
       ? `we.organism = ${sqlString(params.organism)}`
@@ -2076,12 +2248,6 @@ export function searchEnzymesPage(params: {
       WHERE chassis_label ${chassisMatch}
     )`);
   }
-  if (params.chassisLabels?.length) {
-    clauses.push(`we.biopart_id IN (
-      SELECT DISTINCT biopart_id FROM web_chassis_records
-      WHERE chassis_label IN (SELECT value FROM json_each(${sqlString(JSON.stringify(params.chassisLabels))}))
-    )`);
-  }
   if (params.hasPdb === "yes") clauses.push("bs.pdb_count > 0");
   if (params.hasPdb === "no") clauses.push("bs.pdb_count = 0");
   if (params.hasAlphaFold === "yes") clauses.push("bs.alphafold_count > 0");
@@ -2096,17 +2262,16 @@ export function searchEnzymesPage(params: {
   if (params.hasHighConfidenceStructure === "no") clauses.push("COALESCE(sc.has_high_confidence_structure, 0) = 0");
   if (params.hasCatalyticSiteSupport === "yes") clauses.push("COALESCE(sc.catalytic_site_support_level, 'none') <> 'none'");
   if (params.hasCatalyticSiteSupport === "no") clauses.push("COALESCE(sc.catalytic_site_support_level, 'none') = 'none'");
-  if (params.minStructureConfidenceScore && Number.isFinite(Number(params.minStructureConfidenceScore))) {
-    clauses.push(`COALESCE(sc.structure_confidence_score, 0) >= ${Math.max(0, Math.min(100, Math.floor(Number(params.minStructureConfidenceScore))))}`);
-  }
+  const minStructureConfidenceScore = normalizedEvidenceScore(params.minStructureConfidenceScore);
+  if (minStructureConfidenceScore !== null) clauses.push(`COALESCE(sc.structure_confidence_score, 0) >= ${minStructureConfidenceScore}`);
+  const maxStructureConfidenceScore = normalizedEvidenceScore(params.maxStructureConfidenceScore);
+  if (maxStructureConfidenceScore !== null) clauses.push(`COALESCE(sc.structure_confidence_score, 0) <= ${maxStructureConfidenceScore}`);
   const minEvidenceScore = normalizedEvidenceScore(params.minEvidenceScore);
   if (minEvidenceScore !== null) clauses.push(`COALESCE(es.evidence_score, 0) >= ${minEvidenceScore}`);
   const maxEvidenceScore = normalizedEvidenceScore(params.maxEvidenceScore);
   if (maxEvidenceScore !== null) clauses.push(`COALESCE(es.evidence_score, 0) <= ${maxEvidenceScore}`);
   const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
   const pageSize = params.limit ? normalizedExportLimit(params.limit) : normalizedPageSize(params.pageSize);
-  const page = normalizedPage(params.page);
-  const offset = (page - 1) * pageSize;
   const completenessOrder = "bs.browse_completeness";
   const orderBy = sortExpression(params.sort, {
     completeness: completenessOrder,
@@ -2118,6 +2283,8 @@ export function searchEnzymesPage(params: {
     taxonomy: "we.taxonomy_id",
     sequence: "we.sequence_length",
     sequence_status: "we.has_sequence",
+    evidence: "COALESCE(we.evidence_label, 'not curated') COLLATE NOCASE",
+    high_confidence_structure: "COALESCE(sc.has_high_confidence_structure, 0)",
     reactions: "we.reaction_count",
     pdb: "bs.pdb_count",
     alphafold: "bs.alphafold_count",
@@ -2125,13 +2292,19 @@ export function searchEnzymesPage(params: {
     kinetics: "bs.kinetic_count",
     chassis: "bs.chassis_count",
     evidence_score: "COALESCE(es.evidence_score, 0)",
+    kinetics_pdb: "COALESCE(es.evidence_score, 0)",
     interpro: "pa.interpro_count",
     pfam: "pa.pfam_count",
     protein_sites: "(COALESCE(pa.active_site_count, 0) + COALESCE(pa.binding_site_count, 0) + COALESCE(pa.conserved_site_count, 0))",
     structure_confidence: "COALESCE(sc.structure_confidence_score, 0)",
     catalytic_site_support: "CASE WHEN COALESCE(sc.catalytic_site_support_level, 'none') <> 'none' THEN 1 ELSE 0 END",
   }, completenessOrder);
-  const dir = sortDirection(params.dir);
+  const prioritizeKineticsAndPdb = params.sort === "kinetics_pdb";
+  const dir = prioritizeKineticsAndPdb ? "DESC" : sortDirection(params.dir);
+  const priorityOrder = prioritizeKineticsAndPdb ? "(bs.kinetic_count > 0 AND bs.pdb_count > 0) DESC, " : "";
+  const tieBreaker = prioritizeKineticsAndPdb
+    ? "((bs.kinetic_count > 0) + (bs.pdb_count > 0)) DESC, eid.reactenz_enzyme_id ASC"
+    : params.sort === "evidence_score" ? "eid.reactenz_enzyme_id ASC" : "we.biopart_id ASC";
   const from = `
     SELECT eid.reactenz_enzyme_id, oid.reactenz_organism_id, we.biopart_id, we.protein_id, eu.uniprot_accession, eu.uniprot_entry_name, eu.uniprot_url, eu.uniprot_mapping_method,
            we.enzyme_name, we.gene_name_primary, we.organism,
@@ -2180,21 +2353,24 @@ export function searchEnzymesPage(params: {
     ${Object.entries(optionalJoins).filter(([alias]) => new RegExp(`\\b${alias}\\.`).test(referenced)).map(([, join]) => join).join("\n    ")}
   `;
   const total = params.skipTotal ? 0 : count(`SELECT COUNT(*) AS total ${filterJoins} ${where}`);
+  const page = normalizedPage(params.page, params.skipTotal ? undefined : Math.max(1, Math.ceil(total / pageSize)));
+  const offset = (page - 1) * pageSize;
   const rows = query<EnzymeRow>(`
     WITH page AS (
       SELECT we.biopart_id, ${orderBy} AS sort_key
       ${filterJoins}
       ${where}
-      ORDER BY ${orderBy} ${dir}, we.biopart_id ASC
+      ORDER BY ${priorityOrder}${orderBy} ${dir}, ${tieBreaker}
       LIMIT ${pageSize} OFFSET ${offset}
     )
     ${from.replace("FROM web_enzyme_browse_summary bs", "FROM page\n    JOIN web_enzyme_browse_summary bs ON bs.biopart_id = page.biopart_id")}
-    ORDER BY page.sort_key ${dir}, page.biopart_id ASC
+    ORDER BY ${priorityOrder}page.sort_key ${dir}, ${tieBreaker}
   `);
   return paged(rows, params.skipTotal ? rows.length : total, page, pageSize);
 }
 
 export function getEnzyme(biopartId: string): EnzymeDetail | null {
+  biopartId = resolveSourceEnzymeId(biopartId) ?? biopartId;
   const rows = query<EnzymeDetail>(`
     SELECT eid.reactenz_enzyme_id, oid.reactenz_organism_id, we.biopart_id, we.protein_id,
            eu.uniprot_accession, eu.uniprot_entry_name, eu.uniprot_url, eu.uniprot_mapping_method,
@@ -2218,17 +2394,16 @@ export function getEnzyme(biopartId: string): EnzymeDetail | null {
   return rows[0] ?? null;
 }
 
+export function getEnzymeReactionPage(biopartId: string, options: { limit?: number; page?: number; offset?: number; q?: string } = {}): PagedResult<ReactionRow> {
+  const ids = query<{ reaction_id: string }>(`
+    SELECT DISTINCT reaction_id FROM web_reaction_enzymes WHERE biopart_id=${sqlString(biopartId)}
+  `).map(row => row.reaction_id);
+  if (!ids.length) return paged([], 0, 1, normalizedExportLimit(options.limit ?? 25));
+  return searchReactionsPage({ localPreviewReactionIds: ids, ...options, limit: options.limit ?? 25, sort: "reactenz_id", dir: "asc" });
+}
+
 export function getEnzymeReactions(biopartId: string, limit = 120): ReactionRow[] {
-  return query<ReactionRow>(`
-    SELECT rid.reactenz_reaction_id, wr.reaction_direction, wr.reaction_equation_display,
-           wr.enzyme_count, wr.enzyme_pair_count, wr.kinetics_count, wr.all_participants_have_smiles
-    FROM web_reaction_enzymes re
-    JOIN web_reactions wr ON wr.reaction_id = re.reaction_id
-    JOIN web_reaction_ids rid ON rid.reaction_id = wr.reaction_id
-    WHERE re.biopart_id = ${sqlString(biopartId)}
-    ORDER BY wr.dataset_level, rid.reactenz_reaction_id
-    LIMIT ${normalizedExportLimit(limit)}
-  `);
+  return getEnzymeReactionPage(biopartId, { limit }).rows;
 }
 
 export function getPdbMappings(biopartId: string): PdbRow[] {
@@ -2237,8 +2412,7 @@ export function getPdbMappings(biopartId: string): PdbRow[] {
            coverage, source_db, evidence_url
     FROM web_pdb_mappings
     WHERE biopart_id = ${sqlString(biopartId)}
-    ORDER BY coverage DESC, resolution ASC
-    LIMIT 200
+    ORDER BY coverage DESC, resolution ASC, pdb_id, chain_id, uniprot_id
   `);
 }
 
@@ -2249,8 +2423,15 @@ export function getAlphaFoldMappings(biopartId: string): AlphaFoldRow[] {
            plddt_doc_url, pae_doc_url, source
     FROM web_alphafold_mappings
     WHERE biopart_id = ${sqlString(biopartId)}
-    ORDER BY global_metric_value DESC, model_entity_id
-    LIMIT 20
+    ORDER BY global_metric_value DESC, model_entity_id, uniprot_accession
+  `);
+}
+
+export function getRejectedAlphaFoldMappings(biopartId: string): AlphaFoldRow[] {
+  return query<AlphaFoldRow>(`
+    SELECT * FROM web_alphafold_mapping_attempts
+    WHERE biopart_id = ${sqlString(biopartId)} AND NOT (${alphaFoldAcceptedSql})
+    ORDER BY uniprot_accession
   `);
 }
 
@@ -2264,16 +2445,15 @@ export function getEnzymeStructureConfidence(biopartId: string): StructureConfid
   return rows[0] ?? null;
 }
 
-export function getEnzymeKinetics(biopartId: string, limit = 160): KineticRow[] {
+export function getEnzymeKinetics(biopartId: string, limit = 160, offset = 0): KineticRow[] {
   return query<KineticRow>(`
-    SELECT k.kinetic_id, k.biopart_id, eid.reactenz_enzyme_id, k.parameter_type, k.value_text, k.value_numeric, k.unit,
-           k.subject_name, k.condition_text, k.source_db, k.reaction_assignment_status,
-           k.reaction_assignment_method, k.evidence_text, k.pmids_json
+    SELECT k.*, eid.reactenz_enzyme_id
     FROM web_kinetics k
     JOIN web_enzyme_ids eid ON eid.biopart_id = k.biopart_id
     WHERE k.biopart_id = ${sqlString(biopartId)}
-    ORDER BY CASE k.parameter_type WHEN 'kcat' THEN 0 WHEN 'kcat_km' THEN 1 WHEN 'km' THEN 2 ELSE 3 END, k.reaction_id, k.subject_name
+    ORDER BY CASE k.parameter_type WHEN 'kcat' THEN 0 WHEN 'kcat_km' THEN 1 WHEN 'km' THEN 2 ELSE 3 END, k.reaction_id, k.subject_name, k.kinetic_id
     LIMIT ${normalizedExportLimit(limit)}
+    OFFSET ${Number.isSafeInteger(offset) && offset >= 0 ? offset : 0}
   `);
 }
 
@@ -2466,6 +2646,7 @@ export function searchOrganisms(params: OrganismSearchParams = {}): OrganismRow[
 }
 
 export function searchOrganismsPage(params: OrganismSearchParams = {}): PagedResult<OrganismRow> {
+  assertBrowseNumericFilters(params);
   const clauses: string[] = [];
   const rawQuery = params.q?.trim() ?? "";
   if (rawQuery) {
@@ -2506,9 +2687,9 @@ export function searchOrganismsPage(params: OrganismSearchParams = {}): PagedRes
   const dir = sortDirection(params.dir);
   const base = "FROM web_organism_browse_summary org JOIN web_organism_ids oid ON oid.organism = org.organism";
   const pageSize = params.limit ? normalizedExportLimit(params.limit) : normalizedPageSize(params.pageSize);
-  const page = normalizedPage(params.page);
-  const offset = (page - 1) * pageSize;
   const total = count(`SELECT COUNT(*) AS total ${base} ${where}`);
+  const page = normalizedPage(params.page, Math.max(1, Math.ceil(total / pageSize)));
+  const offset = (page - 1) * pageSize;
   const rows = query<OrganismRow>(`
     SELECT
       oid.reactenz_organism_id,
@@ -2546,6 +2727,7 @@ export function searchChassis(params: ChassisSearchParams = {}): ChassisRow[] {
 }
 
 export function searchChassisPage(params: ChassisSearchParams = {}): PagedResult<ChassisRow> {
+  assertBrowseNumericFilters(params);
   const clauses: string[] = [];
   const rawQuery = params.q?.trim() ?? "";
   if (rawQuery) {
@@ -2602,8 +2784,6 @@ export function searchChassisPage(params: ChassisSearchParams = {}): PagedResult
   }, completenessOrder);
   const dir = sortDirection(params.dir);
   const pageSize = params.limit ? normalizedExportLimit(params.limit) : normalizedPageSize(params.pageSize);
-  const page = normalizedPage(params.page);
-  const offset = (page - 1) * pageSize;
   const total = count(`
     SELECT COUNT(*) AS total
     FROM web_chassis_labels cl
@@ -2611,6 +2791,8 @@ export function searchChassisPage(params: ChassisSearchParams = {}): PagedResult
     LEFT JOIN web_evidence_scores es ON es.entity_type = 'chassis' AND es.entity_id = cl.label
     ${where}
   `);
+  const page = normalizedPage(params.page, Math.max(1, Math.ceil(total / pageSize)));
+  const offset = (page - 1) * pageSize;
   const rows = query<ChassisRow>(`
     SELECT cid.reactenz_chassis_id, cl.label, cl.record_count, cl.reaction_count, cl.enzyme_count, cl.organism_count,
            COALESCE(stru.pdb_enzyme_count, 0) AS pdb_enzyme_count,
@@ -2660,20 +2842,20 @@ export function getOrganismProvenanceProfile(organism: string): OrganismProvenan
       AND trim(lineage) <> ''
     ORDER BY value
   `).map((row) => row.value);
+  const associatedEnzymes = `SELECT biopart_id FROM web_reaction_enzymes WHERE organism = ${sqlString(organism)} UNION SELECT biopart_id FROM web_enzymes WHERE organism = ${sqlString(organism)}`;
   const evidenceSummary = query<{ enzymes_with_sequence: number; kinetic_records: number }>(`
     SELECT
       COUNT(DISTINCT CASE WHEN we.has_sequence = 1 THEN we.biopart_id END) AS enzymes_with_sequence,
       COALESCE(SUM(bs.kinetic_count), 0) AS kinetic_records
     FROM web_enzymes we
     JOIN web_enzyme_browse_summary bs ON bs.biopart_id = we.biopart_id
-    WHERE we.organism = ${sqlString(organism)}
+    WHERE we.biopart_id IN (${associatedEnzymes})
   `)[0];
   const literatureSummary = query<{ literature_references: number }>(`
     SELECT COUNT(DISTINCT er.reference_id) AS literature_references
     FROM web_entity_references er
-    JOIN web_enzymes we ON we.biopart_id = er.entity_id
     WHERE er.entity_type = 'enzyme'
-      AND we.organism = ${sqlString(organism)}
+      AND er.entity_id IN (${associatedEnzymes})
   `)[0];
 
   return {
@@ -2766,6 +2948,8 @@ export function getChassisSourceOrganisms(label: string, limit = 80): ChassisSou
 function reoTextSearchClause(rawQuery: string): string {
   const parsed = parseSearchQuery(rawQuery);
   if (parsed.kind === "empty") return "";
+  const identifier = explicitReactionIdentifierClause(parsed, "r");
+  if (identifier) return identifier;
   if (parsed.kind === "association_id") return `re.reo_id = ${sqlString(parsed.value)}`;
   if (parsed.kind === "reaction_id") {
     const id = sqlString(parsed.value);
@@ -2783,11 +2967,6 @@ function reoTextSearchClause(rawQuery: string): string {
     const like = sqlString(`${parsed.value}.%`);
     return `(re.reaction_id IN (SELECT reaction_id FROM web_reaction_ec_numbers WHERE ec_number_clean = ${exact} OR ec_number_clean LIKE ${like}) OR r.ec_number = ${exact} OR r.ec_number LIKE ${like})`;
   }
-  if (parsed.kind === "rhea") {
-    const id = sqlString(parsed.value);
-    return `(r.rhea_id = ${id} OR r.rhea_id = ${sqlString(`RHEA:${parsed.value}`)})`;
-  }
-  if (parsed.kind === "kegg") return `r.kegg_reaction_id = ${sqlString(parsed.value)}`;
   if (parsed.kind === "uniprot") {
     const id = sqlString(parsed.value);
     return `re.biopart_id IN (
@@ -2799,7 +2978,6 @@ function reoTextSearchClause(rawQuery: string): string {
     const values = chebiIdValues(parsed.value).map(sqlString).join(", ");
     return `re.reaction_id IN (SELECT reaction_id FROM web_reaction_compounds WHERE chebi_id IN (${values}))`;
   }
-  if (parsed.kind === "metacyc") return `r.metacyc_reaction_id = ${sqlString(parsed.value)}`;
   if (parsed.kind === "pmid") {
     const value = sqlString(parsed.value);
     return `(
@@ -2830,7 +3008,10 @@ export function searchReoRecordsPage(params: ReoSearchParams = {}): PagedResult<
   const reactionQuery = params.reaction?.trim() ?? "";
   if (reactionQuery) {
     const parsed = parseSearchQuery(reactionQuery);
-    if (parsed.kind === "reaction_id" || parsed.kind === "ec" || parsed.kind === "rhea" || parsed.kind === "kegg" || parsed.kind === "chebi" || parsed.kind === "metacyc") {
+    const identifier = explicitReactionIdentifierClause(parsed, "r");
+    if (identifier) {
+      clauses.push(identifier);
+    } else if (parsed.kind === "reaction_id" || parsed.kind === "ec" || parsed.kind === "chebi") {
       clauses.push(reoTextSearchClause(reactionQuery));
     } else if (parsed.kind === "text") {
       const like = likeTokenClause(["rid.reactenz_reaction_id", "re.reaction_id", "r.reaction_equation_display"], parsed.value);
@@ -2870,11 +3051,9 @@ export function searchReoRecordsPage(params: ReoSearchParams = {}): PagedResult<
     organism: "COALESCE(re.organism, '')",
     sequence: "COALESCE(re.sequence_length, 0)",
     source: "COALESCE(re.source_db, '')",
-  }, "reaction");
+  }, "rid.reactenz_reaction_id");
   const dir = sortDirection(params.dir);
   const pageSize = normalizedPageSize(params.pageSize);
-  const page = normalizedPage(params.page);
-  const offset = (page - 1) * pageSize;
   const base = `
     FROM web_reaction_enzymes re
     JOIN web_reaction_ids rid ON rid.reaction_id = re.reaction_id
@@ -2883,10 +3062,26 @@ export function searchReoRecordsPage(params: ReoSearchParams = {}): PagedResult<
     LEFT JOIN web_organism_ids oid ON oid.organism = re.organism
   `;
   const total = count(`SELECT COUNT(*) AS total ${base} ${where}`);
+  const page = normalizedPage(params.page, Math.max(1, Math.ceil(total / pageSize)));
+  const offset = (page - 1) * pageSize;
+  const mostPairKinetics = params.sort === "mostPairKinetics";
+  const kineticsJoin = mostPairKinetics ? `
+    LEFT JOIN (
+      SELECT reaction_id, biopart_id, COUNT(*) AS n
+      FROM web_kinetics
+      WHERE reaction_id IS NOT NULL AND biopart_id IS NOT NULL
+      GROUP BY reaction_id, biopart_id
+    ) pk ON pk.reaction_id = re.reaction_id AND pk.biopart_id = re.biopart_id
+  ` : "";
+  const kineticsCount = mostPairKinetics ? "COALESCE(pk.n, 0)" : `(
+    SELECT COUNT(*) FROM web_kinetics k
+    WHERE k.reaction_id = re.reaction_id AND k.biopart_id = re.biopart_id
+  )`;
+  const ordering = mostPairKinetics
+    ? "kinetic_count DESC, re.reo_id ASC"
+    : `${orderBy} ${dir}, eid.reactenz_enzyme_id ASC, COALESCE(oid.reactenz_organism_id, '') ASC, re.reo_id ASC`;
   const rows = query<ReoBrowseRow>(`
     SELECT page.*,
-           (SELECT COUNT(*) FROM web_kinetics k
-             WHERE k.reaction_id = page.reaction_id AND k.biopart_id = page.biopart_id) AS kinetic_count,
            (SELECT COUNT(DISTINCT er.pmid) FROM web_entity_references er
              WHERE (er.entity_type = 'reaction' AND er.entity_id = page.reaction_id)
                 OR (er.entity_type = 'enzyme' AND er.entity_id = page.biopart_id)) AS reference_count
@@ -2894,10 +3089,12 @@ export function searchReoRecordsPage(params: ReoSearchParams = {}): PagedResult<
       SELECT re.reo_id, rid.reactenz_reaction_id, eid.reactenz_enzyme_id, oid.reactenz_organism_id,
              re.reaction_id, re.biopart_id, r.reaction_equation_display, r.reaction_direction,
              r.ec_number, re.enzyme_name, re.gene_name_primary, re.organism, re.taxonomy_id,
-             re.protein_id, re.has_sequence, re.sequence_length, re.evidence_level, re.source_db
+             re.protein_id, re.has_sequence, re.sequence_length, re.evidence_level, re.source_db,
+             ${kineticsCount} AS kinetic_count
       ${base}
+      ${kineticsJoin}
       ${where}
-      ORDER BY ${orderBy} ${dir}, eid.reactenz_enzyme_id ASC, COALESCE(oid.reactenz_organism_id, '') ASC
+      ORDER BY ${ordering}
       LIMIT ${pageSize} OFFSET ${offset}
     ) page
   `);
@@ -3039,6 +3236,7 @@ export function findEnzymeCandidates(params: {
   structureOffset?: number;
   structureLimit?: number;
   structureMatchMode?: "complete" | "related";
+  candidateEvidenceTiers?: Record<string, number>;
 }): EnzymeCandidateResult {
   const targetText = params.target?.trim() ?? "";
   const substrates = params.substrates?.trim() ?? "";
@@ -3180,7 +3378,10 @@ export function findEnzymeCandidates(params: {
       GROUP BY re.reaction_id, re.biopart_id, re.organism
     ) base
     ${where}
-    ORDER BY evidence_score DESC, base.kinetic_count DESC, base.structure_count DESC, base.has_sequence DESC, base.reactenz_enzyme_id
+    ORDER BY ${params.candidateEvidenceTiers ? `
+      COALESCE((SELECT CAST(value AS INTEGER) FROM json_each(${sqlString(JSON.stringify(params.candidateEvidenceTiers))}) WHERE key=base.biopart_id), CASE WHEN base.kinetic_count>0 THEN 5 ELSE 6 END),
+      base.kinetic_count DESC,` : ""}
+      evidence_score DESC, base.kinetic_count DESC, base.structure_count DESC, base.has_sequence DESC, base.reactenz_enzyme_id
     LIMIT ${limit}
   `);
 
@@ -3211,4 +3412,25 @@ export function getEnzymeChassis(biopartId: string): ChassisRow[] {
     GROUP BY cr.chassis_label
     ORDER BY record_count DESC, cr.chassis_label
   `);
+}
+
+// Source annotations and deduplicated parameter records have distinct counts.
+function hasKineticSourceTable() {
+  return Boolean(query<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name='web_kinetic_source_annotations'")[0]);
+}
+function resolveSourceEnzymeId(id: string): string | null {
+  if (!/^OENC\d+$/i.test(id)) return null;
+  if (!query("SELECT name FROM sqlite_master WHERE type='table' AND name='web_kinetic_source_enzyme_links'").length) return null;
+  return query<{ biopart_id: string }>(`SELECT biopart_id FROM web_kinetic_source_enzyme_links WHERE source_biopart_id=${sqlString(id.toUpperCase())}`)[0]?.biopart_id ?? null;
+}
+export function getKineticSourceAnnotations(entity: "enzyme" | "reaction", id: string, limit = 160, offset = 0): Record<string, unknown>[] {
+  if (!hasKineticSourceTable()) return [];
+  const where = entity === "enzyme" ? `s.biopart_id=${sqlString(id)}` : `k.reaction_id=${sqlString(id)}`;
+  return query<Record<string, unknown>>(`SELECT s.* FROM web_kinetic_source_annotations s JOIN web_kinetics k ON k.kinetic_id=s.parameter_record_id WHERE ${where} ORDER BY s.source_record_id LIMIT ${normalizedExportLimit(limit)} OFFSET ${Number.isSafeInteger(offset) && offset >= 0 ? offset : 0}`);
+}
+export function getKineticCounts(entity: "enzyme" | "reaction", id: string) {
+  const where = entity === "enzyme" ? `k.biopart_id=${sqlString(id)}` : `k.reaction_id=${sqlString(id)}`;
+  const parameter_records = Number(query<{ n: number }>(`SELECT COUNT(*) AS n FROM web_kinetics k WHERE ${where}`)[0]?.n ?? 0);
+  const source_annotations = hasKineticSourceTable() ? Number(query<{ n: number }>(`SELECT COUNT(*) AS n FROM web_kinetic_source_annotations s JOIN web_kinetics k ON k.kinetic_id=s.parameter_record_id WHERE ${where}`)[0]?.n ?? 0) : 0;
+  return { parameter_records, source_annotations };
 }

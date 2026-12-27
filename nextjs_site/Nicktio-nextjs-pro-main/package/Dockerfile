@@ -33,9 +33,7 @@ ENV REACTENZDB_ANALYTICS_DB=/app/runtime/reactenzdb_analytics.sqlite
 COPY --from=builder --chown=node:node /app/nextjs_site/Nicktio-nextjs-pro-main/package/.next/standalone ./
 COPY --from=builder --chown=node:node /app/nextjs_site/Nicktio-nextjs-pro-main/package/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/nextjs_site/Nicktio-nextjs-pro-main/package/public ./public
-COPY --from=builder --chown=node:node /app/nextjs_site/Nicktio-nextjs-pro-main/package/scripts/reaction_smiles_search.py ./scripts/reaction_smiles_search.py
-COPY --from=builder --chown=node:node /app/nextjs_site/Nicktio-nextjs-pro-main/package/scripts/retrosynthesis_mapping.py ./scripts/retrosynthesis_mapping.py
-COPY --from=builder --chown=node:node /app/nextjs_site/Nicktio-nextjs-pro-main/package/scripts/sqlite_fts_search.py ./scripts/sqlite_fts_search.py
+COPY --from=builder --chown=node:node /app/nextjs_site/Nicktio-nextjs-pro-main/package/scripts ./scripts
 
 USER node
 EXPOSE 3000

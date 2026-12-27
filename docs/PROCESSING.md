@@ -1,4 +1,19 @@
-# Offline data processing
+# Processing and release scope
+
+The public audit starts with the released files. The following implementation files document earlier stages of curation. Rebuilding the original data also requires source snapshots, literature and review decisions.
+
+| Stage | Code or evidence |
+|---|---|
+| Source parsing and reaction standardization | `processing/source_parser/`, `scripts/build_reaction_standardization_core.py` |
+| Protein matching and cross-references | `scripts/uniprot_alias_inheritance.py`, `scripts/protein_reference_inheritance.py` |
+| Kinetic records | `processing/kinetics/flatfile.py`, `parameter_rules.py` and `scientific_keys.py` preserve the local release normalization and duplicate criteria |
+| Expression | `scripts/extract_fulltext_expression_evidence.py` and `processing/expression_release.py` document extraction, exclusions and public field projection |
+| Host registry | `scripts/build_host_30_current_panel.py`, `scripts/build_host_model_freeze.py` and `scripts/build_reaction_host_mapping_v1.py` use separate staging inputs |
+| Published tables | `reproducibility/reproduce.py` independently recomputes counts from the public revision |
+
+Manual review patches and source text are excluded. The field exclusion helper accepts a separately supplied patch and expects the historical staging schema. No staging writes occur during the paper audit. Numerical extraction scores are omitted from the public expression display. Internal ranking utilities remain in the processing code.
+
+## Earlier processing modules
 
 The processing modules operate on local source files and working databases. See [Data sources](DATA_SOURCES.md) for attribution and [`PROCESSING_INPUTS.json`](PROCESSING_INPUTS.json) for script-specific inputs.
 

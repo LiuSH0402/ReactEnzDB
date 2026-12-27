@@ -56,7 +56,6 @@ export default async function HostRegistryDetailPage({ params }: PageProps) {
         <dl className="border-t border-border dark:border-dark_border">
           <Field label="Scientific name"><i>{host.scientific_name}</i></Field>
           <Field label="Strain">{host.strain}</Field>
-          <Field label="Host ID"><code className="font-mono text-xs">{host.host_id}</code></Field>
           <Field label="Identity scope">{readable(host.identity_scope)}</Field>
           <Field label="Identity evidence">{identityEvidenceLabel(host.identity_status)}</Field>
         </dl>

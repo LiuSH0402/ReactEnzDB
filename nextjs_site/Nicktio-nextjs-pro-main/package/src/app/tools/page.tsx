@@ -1,4 +1,5 @@
 import Link from "next/link";
+import styles from "./comparison.module.css";
 import type { Metadata } from "next";
 import { getRetrosynthesisToolRegistry, type RetrosynthesisToolEntry } from "@/lib/retrosynthesisToolRegistry";
 import { toolHref } from "@/lib/toolPages";
@@ -6,52 +7,40 @@ import { toolHref } from "@/lib/toolPages";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Biosynthesis tool guide",
-  description: "Compare five biosynthesis planning tools by use case, input, output, planning level, access, and ReactEnzDB integration.",
+  description: "Explore five biosynthesis planning tools, their inputs, outputs, and source papers.",
   alternates: { canonical: "/tools" },
 };
 
 type ToolProfile = {
   bestFor: string;
-  planning: string;
   integration: string;
-  availability: string;
   local: boolean;
 };
 
 const profiles: Record<string, ToolProfile> = {
   gsetretro: {
     bestFor: "Natural-product single-step disconnection proposals",
-    planning: "Single step in ReactEnzDB; the upstream project contains additional modules",
     integration: "Precursor and product structures can be matched to ReactEnzDB reactions",
-    availability: "Local CPU adapter",
     local: true,
   },
   readretro: {
-    bestFor: "Retrieval-augmented natural-product retrosynthesis",
-    planning: "Single Graph2SMILES component in ReactEnzDB; upstream supports a broader workflow",
+    bestFor: "Single-step precursor prediction with READRetro’s Graph2SMILES component",
     integration: "Precursor and product structures can be matched to ReactEnzDB reactions",
-    availability: "Local CPU adapter",
     local: true,
   },
-  bionavi_np: {
-    bestFor: "Biosynthetic pathway navigation for natural products",
-    planning: "Single checkpoint in ReactEnzDB; not the published multi-checkpoint planner",
-    integration: "Precursor and product structures can be matched to ReactEnzDB reactions",
-    availability: "Local audit adapter; public permission pending",
+  biog2g: {
+    bestFor: "Precomputed single-step precursors for supported metabolites",
+    integration: "Candidate reactions can be matched against ReactEnzDB",
     local: true,
   },
   retrobiocat: {
     bestFor: "Biocatalytic reactions, enzyme classes, and cascade planning",
-    planning: "Bounded 1–3 step rule network in ReactEnzDB; the upstream tool supports longer cascades, activity scoring, and a chemical policy model",
     integration: "Reaction rules and enzyme-type metadata are source-attributed; exact reaction links are retained",
-    availability: "Local CPU adapter",
     local: true,
   },
-  subnetx: {
-    bestFor: "Pathway design inside a selected host metabolic network",
-    planning: "Bounded E. coli ARBRE extraction in ReactEnzDB; no CPLEX ranking or yield claim",
-    integration: "Compatible reaction identifiers can be resolved step by step; published cases remain source-attributed",
-    availability: "Local CPU adapter",
+  metquest: {
+    bestFor: "Candidate pathways between metabolites in the E. coli network only",
+    integration: "Results preserve model reaction identifiers and directions",
     local: true,
   },
 };
@@ -59,24 +48,13 @@ const profiles: Record<string, ToolProfile> = {
 function profileFor(tool: RetrosynthesisToolEntry): ToolProfile {
   const profile = profiles[tool.tool_id] ?? {
     bestFor: tool.reactenzdb_scope,
-    planning: tool.capability_class.replaceAll("_", " "),
     integration: tool.enzyme_mapping,
-    availability: tool.reactenzdb_status.replaceAll("_", " "),
     local: false,
   };
   if (tool.tool_id === "retrobiocat") {
     const enabled = process.env.RETROBIOCAT_ENABLED === "true";
     return {
       ...profile,
-      availability: enabled ? "Local CPU adapter" : "Use upstream resource",
-      local: enabled,
-    };
-  }
-  if (tool.tool_id === "subnetx") {
-    const enabled = process.env.SUBNETX_ENABLED === "true";
-    return {
-      ...profile,
-      availability: enabled ? "Local CPU adapter" : "Use upstream project",
       local: enabled,
     };
   }
@@ -86,17 +64,19 @@ function profileFor(tool: RetrosynthesisToolEntry): ToolProfile {
 function ToolAction({ tool }: { tool: RetrosynthesisToolEntry }) {
   const profile = profileFor(tool);
   const primaryAction =
-    "inline-flex min-h-10 items-center justify-center rounded-xl border border-primary bg-primary px-4 py-2.5 text-center text-sm font-black text-white shadow-sm transition-colors hover:border-primary/90 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
+    "inline-flex min-h-8 items-center rounded-md bg-primary px-3 text-[13px] font-semibold text-white hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary pointer-coarse:min-h-11";
+  const secondaryAction =
+    "inline-flex min-h-6 items-center rounded-sm text-[13px] font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary pointer-coarse:min-h-11";
 
   return (
-    <div className="flex min-w-40 flex-col gap-2">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {profile.local ? (
         <Link className={primaryAction} href={toolHref(tool.tool_id)}>
-          Open {tool.name}
+          Open<span className="sr-only"> {tool.name}</span>
         </Link>
       ) : null}
       <a
-        className={primaryAction}
+        className={profile.local ? secondaryAction : primaryAction}
         href={tool.upstream_repository}
         rel="noreferrer"
         target="_blank"
@@ -104,7 +84,7 @@ function ToolAction({ tool }: { tool: RetrosynthesisToolEntry }) {
         Upstream source
       </a>
       <a
-        className="rounded-md px-2 py-1 text-center text-xs font-bold text-muted underline-offset-4 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 dark:text-white/70"
+        className={secondaryAction}
         href={`https://doi.org/${tool.paper.doi}`}
         rel="noreferrer"
         target="_blank"
@@ -125,32 +105,31 @@ export default function ToolsPage() {
         <div className="relative max-w-none">
           <p className="reactenz-eyebrow">Biosynthesis tool guide</p>
           <h1 className="reactenz-wide-title">Choose a tool for your planning task</h1>
-          <p className="reactenz-page-copy">
-            Compare what each tool accepts and returns. ReactEnzDB does not benchmark these tools or claim that one is universally better.
-          </p>
+          <p className="reactenz-page-copy">Choose a tool below to explore precursors or routes. Already have reaction IDs? <Link className="font-semibold text-primary underline" href="/tools/pathway-host-context">Check an ordered route in host models</Link>.</p>
         </div>
       </section>
 
       <section className="mt-8" id="comparison">
-        <div className="mb-5">
-          <p className="reactenz-eyebrow">Tool comparison</p>
-          <h2 className="reactenz-tools-section-title mt-2">Five tools, different starting points</h2>
-          <p className="mt-3 text-sm leading-7 text-muted dark:text-white/60">
-            The comparison describes scope and interface only. Scores from different tools are model-specific and are not compared here.
-          </p>
-        </div>
+        <h2 id="tools-comparison-heading" className="reactenz-tools-section-title mb-5">Five tools</h2>
 
-        <div className="overflow-x-auto rounded-[26px] border border-border bg-white shadow-sm dark:border-dark_border dark:bg-darkmode">
-          <table className="w-full min-w-[1280px] text-left text-sm">
+        <div className={`${styles.ruled} focus-visible:outline-2 focus-visible:outline-primary`} role="region" aria-labelledby="tools-comparison-heading" tabIndex={0}>
+          <table className="w-full min-w-[1080px] table-fixed text-left text-sm [&_td]:px-4 [&_td]:py-4 [&_th]:px-4 [&_th]:py-3">
+            <colgroup>
+              <col className="w-[14%]" />
+              <col className="w-[17%]" />
+              <col className="w-[16%]" />
+              <col className="w-[19%]" />
+              <col className="w-[18%]" />
+              <col className="w-[16%]" />
+            </colgroup>
             <thead className="bg-midnight_text text-xs uppercase tracking-[0.12em] text-white">
               <tr>
-                <th className="px-5 py-4">Tool</th>
-                <th className="px-5 py-4">Best suited for</th>
-                <th className="px-5 py-4">Input</th>
-                <th className="px-5 py-4">Output</th>
-                <th className="px-5 py-4">Planning level</th>
-                <th className="px-5 py-4">ReactEnzDB connection</th>
-                <th className="px-5 py-4">Access</th>
+                <th scope="col">Tool</th>
+                <th scope="col">Best suited for</th>
+                <th scope="col">Input</th>
+                <th scope="col">Output</th>
+                <th scope="col">ReactEnzDB connection</th>
+                <th scope="col">Access</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border dark:divide-dark_border">
@@ -158,18 +137,14 @@ export default function ToolsPage() {
                 const profile = profileFor(tool);
                 return (
                   <tr className="align-top transition hover:bg-primary/[0.035]" key={tool.tool_id}>
-                    <td className="px-5 py-5">
-                      <div className="text-lg font-black text-midnight_text dark:text-white">{tool.name}</div>
-                      <div className="mt-2 inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-primary">
-                        {profile.availability}
-                      </div>
+                    <td>
+                      <Link className="inline-flex min-h-6 max-w-full items-center break-words rounded-sm text-sm font-semibold leading-6 text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary pointer-coarse:min-h-11" href={profile.local ? toolHref(tool.tool_id) : tool.upstream_repository}>{tool.name}</Link>
                     </td>
-                    <td className="max-w-60 px-5 py-5 font-semibold leading-6 text-midnight_text dark:text-white">{profile.bestFor}</td>
-                    <td className="max-w-52 px-5 py-5 leading-6 text-muted dark:text-white/60">{tool.input}</td>
-                    <td className="max-w-60 px-5 py-5 leading-6 text-muted dark:text-white/60">{tool.output}</td>
-                    <td className="max-w-64 px-5 py-5 leading-6 text-muted dark:text-white/60">{profile.planning}</td>
-                    <td className="max-w-72 px-5 py-5 leading-6 text-muted dark:text-white/60">{profile.integration}</td>
-                    <td className="px-5 py-5"><ToolAction tool={tool} /></td>
+                    <td className="font-semibold leading-6 text-midnight_text dark:text-white">{profile.bestFor}</td>
+                    <td className="leading-6 text-muted dark:text-white/60">{tool.input}</td>
+                    <td className="leading-6 text-muted dark:text-white/60">{tool.output}</td>
+                    <td className="leading-6 text-muted dark:text-white/60">{profile.integration}</td>
+                    <td><ToolAction tool={tool} /></td>
                   </tr>
                 );
               })}
@@ -181,9 +156,6 @@ export default function ToolsPage() {
       <section className="mt-10" id="references">
         <p className="reactenz-eyebrow">References</p>
         <h2 className="reactenz-tools-section-title mt-2">Source papers for the five tools</h2>
-        <p className="reactenz-tools-reference-lede mt-3 text-sm leading-7 text-muted dark:text-white/60">
-          Cite the original tool papers below. Local adapters implement a bounded subset of each method and are not a substitute for the published workflows.
-        </p>
         <ol className="mt-6 list-decimal space-y-4 pl-6 text-sm leading-7 text-midnight_text dark:text-white">
           {registry.tools.map((tool) => (
             <li key={tool.tool_id}>
@@ -200,6 +172,14 @@ export default function ToolsPage() {
             </li>
           ))}
         </ol>
+      </section>
+
+      <section className="mt-10" aria-labelledby="tool-result-notes">
+        <h2 className="reactenz-tools-section-title" id="tool-result-notes">Interpreting tool results</h2>
+        <p className="mt-3 text-sm leading-7 text-muted dark:text-white/60">
+          ReactEnzDB does not benchmark these tools or claim that one is universally better.
+          {" "}Choose a tool by its supported inputs, outputs, and planning scope.
+        </p>
       </section>
     </main>
   );

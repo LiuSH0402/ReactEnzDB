@@ -178,7 +178,7 @@ def main() -> None:
               PARTITION BY biopart_id
               ORDER BY global_metric_value DESC, latest_version DESC, model_entity_id
             ) AS rn
-          FROM web_alphafold_mappings
+          FROM (SELECT * FROM web_alphafold_mappings WHERE status = 'found' AND NULLIF(TRIM(model_entity_id), '') IS NOT NULL AND (NULLIF(TRIM(cif_url), '') IS NOT NULL OR NULLIF(TRIM(pdb_url), '') IS NOT NULL))
         ),
         af_summary AS (
           SELECT
@@ -188,7 +188,7 @@ def main() -> None:
             SUM(CASE WHEN global_metric_value >= 90 THEN 1 ELSE 0 END) AS very_high_confidence_alphafold_count,
             MIN(sequence_start) AS alphafold_residue_coverage_start,
             MAX(sequence_end) AS alphafold_residue_coverage_end
-          FROM web_alphafold_mappings
+          FROM (SELECT * FROM web_alphafold_mappings WHERE status = 'found' AND NULLIF(TRIM(model_entity_id), '') IS NOT NULL AND (NULLIF(TRIM(cif_url), '') IS NOT NULL OR NULLIF(TRIM(pdb_url), '') IS NOT NULL))
           GROUP BY biopart_id
         ),
         pdb_ranked AS (
@@ -218,7 +218,7 @@ def main() -> None:
             COUNT(DISTINCT CASE
               WHEN r.uniprot_residue_position IS NOT NULL
                AND EXISTS (
-                 SELECT 1 FROM web_alphafold_mappings af
+                 SELECT 1 FROM (SELECT * FROM web_alphafold_mappings WHERE status = 'found' AND NULLIF(TRIM(model_entity_id), '') IS NOT NULL AND (NULLIF(TRIM(cif_url), '') IS NOT NULL OR NULLIF(TRIM(pdb_url), '') IS NOT NULL)) af
                  WHERE af.biopart_id = m.biopart_id
                    AND af.uniprot_accession = r.uniprot_id
                    AND r.uniprot_residue_position BETWEEN COALESCE(af.sequence_start, 1) AND COALESCE(af.sequence_end, 1000000)
@@ -238,7 +238,7 @@ def main() -> None:
             COUNT(*) AS feature_site_count,
             SUM(CASE WHEN pf.feature_type = 'active_site' AND pf.position_start IS NOT NULL
                AND EXISTS (
-                 SELECT 1 FROM web_alphafold_mappings af
+                 SELECT 1 FROM (SELECT * FROM web_alphafold_mappings WHERE status = 'found' AND NULLIF(TRIM(model_entity_id), '') IS NOT NULL AND (NULLIF(TRIM(cif_url), '') IS NOT NULL OR NULLIF(TRIM(pdb_url), '') IS NOT NULL)) af
                  WHERE af.biopart_id = pf.biopart_id
                    AND af.uniprot_accession = pf.uniprot_accession
                    AND (pf.coordinate_status IS NULL OR pf.source_uniprot_accession = af.uniprot_accession)
@@ -248,7 +248,7 @@ def main() -> None:
               THEN 1 ELSE 0 END) AS active_sites_in_alphafold_coverage,
             SUM(CASE WHEN pf.feature_type = 'binding_site' AND pf.position_start IS NOT NULL
                AND EXISTS (
-                 SELECT 1 FROM web_alphafold_mappings af
+                 SELECT 1 FROM (SELECT * FROM web_alphafold_mappings WHERE status = 'found' AND NULLIF(TRIM(model_entity_id), '') IS NOT NULL AND (NULLIF(TRIM(cif_url), '') IS NOT NULL OR NULLIF(TRIM(pdb_url), '') IS NOT NULL)) af
                  WHERE af.biopart_id = pf.biopart_id
                    AND af.uniprot_accession = pf.uniprot_accession
                    AND (pf.coordinate_status IS NULL OR pf.source_uniprot_accession = af.uniprot_accession)
@@ -258,7 +258,7 @@ def main() -> None:
               THEN 1 ELSE 0 END) AS binding_sites_in_alphafold_coverage,
             SUM(CASE WHEN pf.feature_type = 'conserved_site' AND pf.position_start IS NOT NULL
                AND EXISTS (
-                 SELECT 1 FROM web_alphafold_mappings af
+                 SELECT 1 FROM (SELECT * FROM web_alphafold_mappings WHERE status = 'found' AND NULLIF(TRIM(model_entity_id), '') IS NOT NULL AND (NULLIF(TRIM(cif_url), '') IS NOT NULL OR NULLIF(TRIM(pdb_url), '') IS NOT NULL)) af
                  WHERE af.biopart_id = pf.biopart_id
                    AND af.uniprot_accession = pf.uniprot_accession
                    AND (pf.coordinate_status IS NULL OR pf.source_uniprot_accession = af.uniprot_accession)
@@ -268,7 +268,7 @@ def main() -> None:
               THEN 1 ELSE 0 END) AS conserved_sites_in_alphafold_coverage,
             SUM(CASE WHEN pf.position_start IS NOT NULL
                AND EXISTS (
-                 SELECT 1 FROM web_alphafold_mappings af
+                 SELECT 1 FROM (SELECT * FROM web_alphafold_mappings WHERE status = 'found' AND NULLIF(TRIM(model_entity_id), '') IS NOT NULL AND (NULLIF(TRIM(cif_url), '') IS NOT NULL OR NULLIF(TRIM(pdb_url), '') IS NOT NULL)) af
                  WHERE af.biopart_id = pf.biopart_id
                    AND af.uniprot_accession = pf.uniprot_accession
                    AND (pf.coordinate_status IS NULL OR pf.source_uniprot_accession = af.uniprot_accession)

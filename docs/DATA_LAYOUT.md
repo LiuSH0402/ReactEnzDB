@@ -1,12 +1,12 @@
-# Runtime data
+# Data layout
 
-The repository contains source code and database schemas. Full databases are supplied separately. Release metadata are recorded in [`data/RELEASE_IDENTITY.json`](../data/RELEASE_IDENTITY.json); schema differences are listed in [`data/DOWNLOAD_VS_RUNTIME_SCHEMA.json`](../data/DOWNLOAD_VS_RUNTIME_SCHEMA.json).
+## Public analysis inputs
 
-## Data availability and compatibility
+Use [inputs.json](../reproducibility/inputs.json) for the exact compressed table names, byte lengths and hashes. These ten tables are sufficient for the public count checks together with the model roster in S3. The release metadata are in [RELEASE_IDENTITY.json](../data/RELEASE_IDENTITY.json).
 
-The website download is an analysis-oriented export rather than a complete runtime snapshot. Its four core record counts match the runtime database, but some source columns, internal tables and indexes are omitted. The runtime core has 102 regular/FTS-related table entries, compared with 71 in the download; this difference does not represent a count of missing scientific entities.
+## Runtime inputs
 
-The current download catalog does not include the standalone evidence database, `reactenzdb_evidence_rc.sqlite`. Downloaded evidence tables are not a substitute for its complete assertions, measurements and citations. Full evidence navigation and evaluation replay therefore require additional compatible runtime inputs. The validation in this repository used an existing local runtime snapshot; those databases are not bundled here.
+A full website deployment needs separate databases for evidence, expression, host records and lookup operations. The public download omits the standalone evidence database. The runtime SQL files and [schema comparison](../data/DOWNLOAD_VS_RUNTIME_SCHEMA.json) are historical interface references. Their column and table counts are not a certification of compatibility with version 1.0.
 
 ## Expected layout
 
@@ -30,7 +30,7 @@ data/downloads/
   download_bundle/...
 ```
 
-Set `REACTENZDB_RELEASE_DIR` to override the release directory. Evidence, expression and download locations have separate environment variables; see the website `.env.example` and [Deployment](DEPLOYMENT.md). Optional host-context functions use `HOST_CONTEXT_STAGING_DB_PATH` and `REACTENZDB_PATHWAY_COEFFICIENT_EVIDENCE_PATH`.
+Keep this relative layout. Some loaders resolve paths under `../../../web_release` from the web package even if a release directory override is supplied. Evidence, expression and download locations have separate environment variables; see the website `.env.example` and [Deployment](DEPLOYMENT.md). Optional host-context functions use `HOST_CONTEXT_STAGING_DB_PATH` and `REACTENZDB_PATHWAY_COEFFICIENT_EVIDENCE_PATH`.
 
 `schemas/runtime_core.sql` and `schemas/runtime_evidence.sql` describe the runtime schemas without data rows.
 

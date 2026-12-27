@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { installKeggPublicProjection, keggAccessPolicy } from "@/lib/keggAccessPolicy";
+import { installStructureValidityProjection } from "./structureValidity.mjs";
+import { cachedReleaseSummary } from "./releaseSummaryCache.mjs";
 
 type SqliteGlobal = typeof globalThis & {
   __reactenzdbSqliteConnections?: Map<string, DatabaseSync>;
@@ -79,6 +81,7 @@ function database(dbPath: string): DatabaseSync {
   const db = new DatabaseSync(absolutePath, { readOnly: true });
   db.exec("PRAGMA temp_store = MEMORY; PRAGMA cache_size = -32768; PRAGMA mmap_size = 134217728;");
   installKeggPublicProjection(db);
+  installStructureValidityProjection(db);
   db.exec("PRAGMA query_only = ON;");
   connections.set(connectionKey, db);
   return db;
@@ -109,6 +112,50 @@ export function querySqliteStable<T>(dbPath: string, sql: string): T[] {
     stableCache.delete(oldestKey);
   }
   return rows as T[];
+}
+
+// Small release summaries survive application restarts. Deployment warms these
+// before switching traffic, so visitors never pay for the full QA scans.
+export function querySqliteReleaseSummary<T>(dbPath: string, sql: string): T[] {
+  return cachedReleaseSummary({
+    databasePath: dbPath,
+    namespace: `${keggAccessPolicy.policy_version}\u0000${installKeggPublicProjection.toString()}\u0000${installStructureValidityProjection.toString()}`,
+    sql,
+    cacheDir: process.env.REACTENZDB_SUMMARY_CACHE_DIR
+      ?? path.resolve(process.cwd(), "../../../runtime/release-summaries"),
+  }, () => querySqliteStable<T>(dbPath, sql));
+}
+
+
+// The published release may include an external-content index built before its final rows.
+const releaseIndexes = new Map<string, { signature: string; db: DatabaseSync; tables: Set<string> }>();
+export function searchReleaseIndex(dbPath: string, table: "web_reactions_fts" | "web_enzymes_fts", match: string): number[] {
+  const absolutePath = path.resolve(dbPath);
+  const signature = databaseSignature(absolutePath);
+  let entry = releaseIndexes.get(absolutePath);
+  if (!entry || entry.signature !== signature) {
+    entry?.db.close();
+    entry = { signature, db: new DatabaseSync(absolutePath, { readOnly: true }), tables: new Set() };
+    releaseIndexes.set(absolutePath, entry);
+  }
+  const db = entry.db;
+  if (!entry.tables.has(table)) {
+    const columns = (db.prepare(`PRAGMA main.table_info(${table})`).all() as { name: string }[])
+      .map(row => '"' + String(row.name).replaceAll('"', '""') + '"').join(", ");
+    const source = table === "web_reactions_fts" ? "web_reactions" : "web_enzymes";
+    db.exec("BEGIN");
+    try {
+      db.exec(`CREATE VIRTUAL TABLE temp.${table} USING fts5(${columns}, content='')`);
+      db.exec(`INSERT INTO temp.${table}(rowid, ${columns}) SELECT rowid, ${columns} FROM main.${source}`);
+      db.exec("COMMIT");
+      entry.tables.add(table);
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+  return (db.prepare(`SELECT rowid FROM temp.${table} WHERE ${table} MATCH ?`).all(match) as { rowid: number }[])
+    .map(row => Number(row.rowid));
 }
 
 export function sqliteFts5Available(dbPath: string): boolean {

@@ -1052,33 +1052,6 @@ h6 {
     color: #172234;
 }
 
-.reactenz-workflow-grid {
-    gap: 18px;
-    border-top: 0;
-}
-
-.reactenz-workflow-grid article {
-    min-height: 310px;
-    border: 1px solid #e3e8ef;
-    border-radius: 18px;
-    background: linear-gradient(160deg, #ffffff, #f9fbfd);
-    padding: 28px 28px 26px;
-    transition:
-        transform 300ms var(--rdb-ease),
-        border-color 260ms var(--rdb-ease-standard),
-        background-color 260ms var(--rdb-ease-standard);
-}
-
-.reactenz-workflow-grid article:first-child {
-    border-left-color: #e3e8ef;
-}
-
-.reactenz-workflow-grid article:hover {
-    border-color: #b9d4f8;
-    background: #f7faff;
-    transform: translateY(-5px);
-}
-
 .reactenz-workflow-number {
     display: grid;
     width: 42px;
@@ -1266,14 +1239,6 @@ h6 {
         border-radius: 20px;
     }
 
-    .reactenz-workflow-grid {
-        gap: 14px;
-    }
-
-    .reactenz-workflow-grid article {
-        border-radius: 15px;
-    }
-
     .reactenz-page-compact-hero,
     .reactenz-page-panel {
         margin-inline: 0;
@@ -1298,6 +1263,8 @@ h6 {
 :root {
     --rdb-primary: #1c69d4;
     --rdb-primary-active: #0653b6;
+    --rdb-link: #175f9f;
+    --rdb-link-hover: #10477b;
     --rdb-ink: #262626;
     --rdb-body: #3c3c3c;
     --rdb-muted: #6b6b6b;
@@ -1306,10 +1273,39 @@ h6 {
     --rdb-canvas: #ffffff;
     --rdb-soft: #f7f7f7;
     --rdb-card: #fafafa;
+    --rdb-data-surface: #fff;
+    --rdb-data-muted: #f4f6f9;
+    --rdb-data-line: #dbe3ec;
+    --rdb-data-hover: #eef4fb;
     --rdb-dark: #1a2129;
     --rdb-dark-elevated: #262e38;
     --rdb-ease: cubic-bezier(0.22, 1, 0.36, 1);
     --rdb-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dark {
+    --rdb-data-surface: #182332;
+    --rdb-data-muted: #1e2c3e;
+    --rdb-data-line: #344359;
+    --rdb-data-hover: #243951;
+}
+
+.dark,
+.reactenz-page-panel,
+.reactenz-page-compact-hero {
+    --rdb-link: #8dc2f7;
+    --rdb-link-hover: #c4dffa;
+}
+
+:where(.reactenz-page, .reactenz-detail) :is(a, button, summary).text-primary:not(:where([class~="hover:text-white"]:hover)),
+:where(.reactenz-page, .reactenz-detail) td.text-primary > a {
+    color: var(--rdb-link);
+}
+
+:where(.reactenz-page, .reactenz-detail) :is(a, button, summary):is(.text-primary, [class~="hover:text-primary"]):not([class~="hover:text-white"]):hover,
+:where(.reactenz-page, .reactenz-detail) td.text-primary > a:hover,
+:where(.reactenz-page, .reactenz-detail) a.group:hover [class~="group-hover:text-primary"] {
+    color: var(--rdb-link-hover);
 }
 
 html {
@@ -1850,23 +1846,13 @@ h3 {
 
 .reactenz-workflow-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    border-top: 1px solid var(--rdb-hairline-strong);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(24px, 4vw, 52px);
+    border-top: 1px solid var(--rdb-data-line);
 }
 
 .reactenz-workflow-grid article {
-    min-height: 300px;
-    padding: 28px 32px 8px;
-    border-right: 1px solid var(--rdb-hairline);
-    transition: background-color 260ms var(--rdb-ease-standard);
-}
-
-.reactenz-workflow-grid article:first-child {
-    border-left: 1px solid var(--rdb-hairline);
-}
-
-.reactenz-workflow-grid article:hover {
-    background: var(--rdb-soft);
+    padding-block: 24px;
 }
 
 .reactenz-workflow-number {
@@ -2044,7 +2030,7 @@ h3 {
     margin: 0 0 12px;
     border: 0;
     border-radius: 0;
-    color: var(--rdb-primary);
+    color: var(--rdb-link);
     background: transparent;
     padding: 0;
     font-size: 12px;
@@ -2053,6 +2039,11 @@ h3 {
     line-height: 1.3;
     text-transform: uppercase;
     box-shadow: none;
+}
+
+.reactenz-section-label,
+:where(.reactenz-page, .reactenz-detail) :is(h2, h3, h4, h5, h6).text-primary {
+    color: var(--rdb-link);
 }
 
 .reactenz-page-compact-hero .reactenz-eyebrow,
@@ -2203,7 +2194,7 @@ h3 {
 
 .reactenz-page summary:hover,
 .reactenz-detail summary:hover {
-    color: var(--rdb-primary);
+    color: var(--rdb-link-hover);
 }
 
 .reactenz-page table,
@@ -2683,16 +2674,11 @@ h3 {
 
     .reactenz-workflow-grid {
         grid-template-columns: 1fr;
+        gap: 0;
     }
 
-    .reactenz-workflow-grid article {
-        min-height: 0;
-        border-left: 1px solid var(--rdb-hairline);
-        padding-bottom: 32px;
-    }
-
-    .reactenz-workflow-number {
-        margin-bottom: 36px;
+    .reactenz-workflow-grid article + article {
+        border-top: 1px solid var(--rdb-data-line);
     }
 
     .reactenz-home-cta {
@@ -2819,16 +2805,8 @@ h1, h2, h3, h4, h5, h6 { letter-spacing: -0.025em; }
 .reactenz-home-metrics > div > div:last-child { border-right-color: #e4eaf1; }
 .reactenz-home-metrics strong { color: #172234; letter-spacing: -.04em; }
 .reactenz-section-heading h2 { color: #172234; }
-.reactenz-workflow-grid { gap: 18px; border-top: 0; }
-.reactenz-workflow-grid article {
-    min-height: 310px; border: 1px solid #e3e8ef; border-radius: 18px;
-    background: linear-gradient(160deg,#fff,#f9fbfd); padding: 28px 28px 26px;
-    transition: transform 300ms var(--rdb-ease), border-color 260ms var(--rdb-ease-standard), background-color 260ms var(--rdb-ease-standard);
-}
-.reactenz-workflow-grid article:first-child { border-left-color: #e3e8ef; }
-.reactenz-workflow-grid article:hover { border-color: #b9d4f8; background: #f7faff; transform: translateY(-5px); }
 .reactenz-workflow-number {
-    display: grid; width: 42px; height: 42px; margin-bottom: 56px; place-items: center;
+    display: grid; width: 42px; height: 42px; margin-bottom: 18px; place-items: center;
     border-radius: 12px; color: #175ebf; background: #eaf3ff;
 }
 .reactenz-home-cta {
@@ -2888,8 +2866,6 @@ h1, h2, h3, h4, h5, h6 { letter-spacing: -0.025em; }
     .reactenz-home-hero-grid { padding-block: 44px 56px; }
     .reactenz-hero-title { font-size: clamp(3.2rem,15vw,4.2rem); }
     .reactenz-network-figure { border-radius: 20px; }
-    .reactenz-workflow-grid { gap: 14px; }
-    .reactenz-workflow-grid article { border-radius: 15px; }
     .reactenz-page-compact-hero, .reactenz-page-panel { margin-inline: 0; border-radius: 18px; }
 }
 
@@ -2929,128 +2905,16 @@ h1, h2, h3, h4, h5, h6 { letter-spacing: -0.025em; }
     }
 }
 
-/* Long-form data pages: add quiet scientific color and rhythm without
-   compromising table density or the white reading surface. */
-.reactenz-downloads-page,
-.reactenz-detail {
-    position: relative;
-    isolation: isolate;
-}
-
-.reactenz-downloads-page::before,
-.reactenz-detail::before {
-    position: absolute;
-    z-index: -1;
-    top: 220px;
-    left: 50%;
-    width: 100vw;
-    height: calc(100% - 220px);
-    min-height: 1000px;
-    background:
-        radial-gradient(circle at 4% 8%, rgba(28,105,212,.075), transparent 22rem),
-        radial-gradient(circle at 96% 24%, rgba(35,180,166,.065), transparent 24rem),
-        radial-gradient(circle at 14% 62%, rgba(120,104,230,.045), transparent 26rem),
-        linear-gradient(180deg, rgba(247,250,254,.4), rgba(251,252,254,.86));
-    content: "";
-    pointer-events: none;
-    transform: translateX(-50%);
-}
-
-.reactenz-downloads-page > section {
-    position: relative;
-}
-
-.reactenz-downloads-page > section:nth-of-type(n+3):nth-of-type(3n),
-.reactenz-downloads-page > section:nth-of-type(n+3):nth-of-type(3n+1) {
-    margin-inline: 0;
-    padding: 32px 24px;
-    overflow: hidden;
-    border-radius: 24px;
-}
-
-.reactenz-downloads-page > section:nth-of-type(n+3):nth-of-type(3n) {
-    background: linear-gradient(135deg, rgba(232,242,255,.82), rgba(247,251,255,.66));
-    box-shadow: inset 4px 0 0 rgba(28,105,212,.34);
-}
-
-.reactenz-downloads-page > section:nth-of-type(n+3):nth-of-type(3n+1) {
-    background: linear-gradient(135deg, rgba(234,249,246,.76), rgba(248,252,252,.6));
-    box-shadow: inset 4px 0 0 rgba(35,180,166,.3);
-}
-
-.reactenz-downloads-page > section:nth-of-type(n+3)::after {
-    position: absolute;
-    top: 18px;
-    right: 22px;
-    width: 150px;
-    height: 76px;
-    background: radial-gradient(circle, rgba(28,105,212,.18) 1.2px, transparent 1.6px);
-    background-size: 14px 14px;
-    content: "";
-    mask-image: linear-gradient(90deg, transparent, #000);
-    opacity: .42;
-    pointer-events: none;
-}
-
-.reactenz-downloads-page > section:nth-of-type(n+3) > * {
-    position: relative;
-    z-index: 1;
-}
-
-.reactenz-downloads-page > section:nth-of-type(n+3) h2 {
-    position: relative;
-    padding-left: 18px;
-}
-
-.reactenz-downloads-page > section:nth-of-type(n+3) h2::before,
-.reactenz-detail-section > h2::before {
-    position: absolute;
-    top: .16em;
-    left: 0;
-    width: 5px;
-    height: .82em;
-    border-radius: 999px;
-    background: linear-gradient(180deg, #2e83ef, #28bba8);
-    content: "";
-}
-
-.reactenz-downloads-page table {
-    background: rgba(255,255,255,.92);
-}
-
-.reactenz-downloads-page thead {
-    background: linear-gradient(90deg, #eaf3ff, #eef9f7) !important;
-}
-
-.reactenz-downloads-page tbody tr {
-    transition: background-color 180ms var(--rdb-ease-standard), transform 180ms var(--rdb-ease-standard);
-}
-
-.reactenz-downloads-page tbody tr:hover {
-    background: #f1f7ff;
-}
-
-.reactenz-downloads-page tbody tr:nth-child(even) {
-    background: rgba(241,247,255,.48);
-}
-
-.reactenz-downloads-page tbody tr:nth-child(4n) {
-    background: rgba(237,249,246,.48);
-}
-
-.reactenz-downloads-page tbody tr:nth-child(even):hover,
-.reactenz-downloads-page tbody tr:nth-child(4n):hover {
-    background: #edf5ff;
+/* Download sections and summary counts share the page's reading width. */
+.reactenz-downloads-page > .reactenz-recommended-downloads {
+    border-top: 1px solid var(--rdb-data-line);
+    padding-block: 30px;
 }
 
 .reactenz-downloads-page > section:nth-of-type(2) > * {
-    border-top: 3px solid rgba(28,105,212,.5);
-    background: linear-gradient(180deg, #fff, #f5f9ff);
-}
-
-.reactenz-downloads-page > section:nth-of-type(2) > *:nth-child(2n) {
-    border-top-color: rgba(35,180,166,.55);
-    background: linear-gradient(180deg, #fff, #f2fbf9);
+    border: 0;
+    padding: 0;
+    background: transparent;
 }
 
 .reactenz-downloads-page a[class~="bg-primary"] {
@@ -3059,8 +2923,7 @@ h1, h2, h3, h4, h5, h6 { letter-spacing: -0.025em; }
     box-shadow: 0 7px 18px rgba(28,105,212,.16);
 }
 
-/* Detail workspaces use a colored overview canvas and alternating section
-   bands, making long records easier to navigate at a glance. */
+/* Detail navigation and section dividers. */
 .reactenz-detail > .grid > aside {
     position: sticky;
     top: 88px;
@@ -3069,114 +2932,43 @@ h1, h2, h3, h4, h5, h6 { letter-spacing: -0.025em; }
     height: max-content;
     max-height: calc(100vh - 104px);
     overflow: visible;
-    border: 1px solid #d9e5f2 !important;
-    background:
-        linear-gradient(180deg, rgba(235,244,255,.96), rgba(246,250,253,.98) 42%, rgba(235,249,246,.84));
+    border: 1px solid var(--rdb-data-line) !important;
+    background: var(--rdb-data-surface);
     padding: 22px 14px 20px;
     box-shadow: 0 18px 50px rgba(41,69,105,.08);
-}
-
-.reactenz-detail > .grid > aside::before {
-    position: absolute;
-    top: 0;
-    right: 0;
-    left: 0;
-    height: 4px;
-    background: linear-gradient(90deg, #2479e6, #35c3ad);
-    content: "";
 }
 
 .reactenz-detail > .grid > aside nav a {
     border-radius: 8px;
 }
 
+.reactenz-detail > .grid > aside nav a[aria-current="location"] {
+    color: var(--rdb-link);
+}
+
 .reactenz-detail > .grid > aside nav a:hover {
     border-left-color: #1c69d4;
-    background: rgba(255,255,255,.8);
+    background: var(--rdb-data-hover);
     box-shadow: 0 5px 16px rgba(28,105,212,.08);
     transform: translateX(3px);
 }
 
-.reactenz-detail-overview {
+.reactenz-detail section.reactenz-detail-overview {
     position: relative;
-    margin-bottom: 18px;
-    padding: 30px 28px !important;
-    overflow: hidden;
-    border: 1px solid #d7e6f6 !important;
-    border-radius: 22px;
-    background:
-        radial-gradient(circle at 92% 10%, rgba(45,127,233,.15), transparent 18rem),
-        linear-gradient(135deg, #f3f8ff 0%, #fff 58%, #effaf8 100%);
-    box-shadow: 0 20px 55px rgba(40,70,108,.08);
-}
-
-.reactenz-detail-overview::after {
-    position: absolute;
-    top: -42px;
-    right: -18px;
-    width: 240px;
-    height: 180px;
-    border: 1px solid rgba(28,105,212,.13);
-    border-radius: 50%;
-    box-shadow: 0 0 0 28px rgba(28,105,212,.035), 0 0 0 56px rgba(35,180,166,.025);
-    content: "";
-    pointer-events: none;
-}
-
-.reactenz-detail-overview > * {
-    position: relative;
-    z-index: 1;
+    padding: 24px 0 30px;
+    border-bottom-color: var(--rdb-data-line);
 }
 
 .reactenz-detail-overview a.rounded-2xl {
-    border-color: #d4e3f4;
-    background: linear-gradient(145deg, rgba(255,255,255,.96), rgba(237,245,255,.88));
-}
-
-.reactenz-detail-overview a.rounded-2xl:nth-child(2n) {
-    background: linear-gradient(145deg, rgba(255,255,255,.96), rgba(235,249,246,.9));
+    border-color: var(--rdb-data-line);
+    background: var(--rdb-data-muted);
 }
 
 .reactenz-detail-section {
     position: relative;
     margin-inline: 0;
-    padding: 40px 24px !important;
-    overflow: hidden;
-    border-bottom-color: rgba(211,222,235,.82) !important;
-}
-
-.reactenz-detail-section:nth-of-type(3n+2) {
-    border-radius: 20px;
-    background: linear-gradient(135deg, rgba(232,242,255,.76), rgba(250,252,255,.58));
-}
-
-.reactenz-detail-section:nth-of-type(3n+3) {
-    border-radius: 20px;
-    background: linear-gradient(135deg, rgba(235,249,246,.72), rgba(250,253,252,.5));
-}
-
-.reactenz-detail-section::after {
-    position: absolute;
-    top: 18px;
-    right: 18px;
-    width: 130px;
-    height: 70px;
-    background: radial-gradient(circle, rgba(30,110,211,.16) 1px, transparent 1.5px);
-    background-size: 13px 13px;
-    content: "";
-    mask-image: linear-gradient(90deg, transparent, #000);
-    opacity: .34;
-    pointer-events: none;
-}
-
-.reactenz-detail-section > * {
-    position: relative;
-    z-index: 1;
-}
-
-.reactenz-detail-section > h2 {
-    position: relative;
-    padding-left: 18px;
+    padding-block: 36px !important;
+    border-bottom-color: var(--rdb-data-line);
 }
 
 @media (max-width: 1023px) {
@@ -3196,16 +2988,8 @@ body {
 }
 
 @media (max-width: 767px) {
-    .reactenz-downloads-page > section:nth-of-type(n+3):nth-of-type(3n),
-    .reactenz-downloads-page > section:nth-of-type(n+3):nth-of-type(3n+1) {
-        margin-inline: 0;
-        padding: 24px 16px;
-        border-radius: 18px;
-    }
-
-    .reactenz-detail-overview {
-        padding: 22px 18px !important;
-        border-radius: 18px;
+    .reactenz-downloads-page > .reactenz-recommended-downloads {
+        padding-block: 24px;
     }
 
     .reactenz-detail-overview dl,
@@ -3214,205 +2998,173 @@ body {
     }
 
     .reactenz-detail-section {
-        margin-inline: 0;
-        padding: 34px 16px !important;
-        border-radius: 16px;
+        padding-block: 28px !important;
     }
 }
 
-/* Site-wide data canvas. Every non-home page shares the same visual rhythm:
-   a light scientific atmosphere, colored work zones, and readable tables. */
-.reactenz-page:not(.reactenz-downloads-page) {
-    position: relative;
-    isolation: isolate;
-}
-
-.reactenz-page:not(.reactenz-downloads-page)::before {
-    position: absolute;
-    z-index: -1;
-    top: 180px;
-    left: 50%;
-    width: 100vw;
-    height: calc(100% - 180px);
-    min-height: 900px;
-    background:
-        radial-gradient(circle at 0 12%, rgba(46,131,239,.075), transparent 22rem),
-        radial-gradient(circle at 100% 38%, rgba(40,187,168,.06), transparent 24rem),
-        radial-gradient(circle at 8% 78%, rgba(116,105,225,.04), transparent 25rem),
-        linear-gradient(180deg, rgba(247,250,254,.36), rgba(251,252,254,.78));
-    content: "";
-    pointer-events: none;
-    transform: translateX(-50%);
-}
-
-/* List pages previously started on an unstructured white field. */
 .reactenz-page:not(.reactenz-downloads-page) > .reactenz-page-intro:first-child:not(.reactenz-page-compact-hero) {
-    position: relative;
     margin-bottom: 34px;
     padding: 34px 34px 32px;
-    overflow: hidden;
-    border: 1px solid #d6e5f5;
+    border: 1px solid var(--rdb-data-line);
     border-radius: 22px;
-    background:
-        radial-gradient(circle at 88% 20%, rgba(44,127,235,.15), transparent 17rem),
-        linear-gradient(135deg, #eef6ff 0%, #fbfdff 58%, #eefaf7 100%);
-    box-shadow: 0 18px 50px rgba(42,73,111,.075);
+    background: var(--rdb-data-surface);
 }
 
-.reactenz-page:not(.reactenz-downloads-page) > .reactenz-page-intro:first-child:not(.reactenz-page-compact-hero)::before {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 5px;
-    background: linear-gradient(180deg, #287fe9, #2bc0aa);
-    content: "";
+.reactenz-page:where(:not(.reactenz-downloads-page)) > :where(section:nth-of-type(n+2):not(.reactenz-page-panel, .reactenz-page-compact-hero, .stats-export-strip)) {
+    border-top: 1px solid var(--rdb-data-line);
+    padding-block-start: 30px;
 }
 
-.reactenz-page:not(.reactenz-downloads-page) > .reactenz-page-intro:first-child:not(.reactenz-page-compact-hero)::after {
-    position: absolute;
-    top: 14px;
-    right: 22px;
-    width: 170px;
-    height: 80px;
-    background: radial-gradient(circle, rgba(28,105,212,.17) 1.2px, transparent 1.7px);
-    background-size: 14px 14px;
-    content: "";
-    mask-image: linear-gradient(90deg, transparent, #000);
-    opacity: .48;
-    pointer-events: none;
+/* Browse toolbar controls use a shared height and a reserved label row. */
+.reactenz-list-controls {
+    --rdb-list-control-height: 36px;
+    --rdb-list-field-font-size: 0.8125rem;
+    --rdb-list-block-padding: 8px;
+    --rdb-list-label-height: 18px;
+    --rdb-list-label-gap: 4px;
 }
 
-.reactenz-page:not(.reactenz-downloads-page) > .reactenz-page-intro:first-child:not(.reactenz-page-compact-hero) > * {
-    position: relative;
-    z-index: 1;
+.reactenz-list-field {
+    display: grid;
+    min-width: 0;
+    gap: var(--rdb-list-label-gap);
+    line-height: var(--rdb-list-label-height);
 }
 
-/* Alternating full-width work zones add pacing to long informational and
-   analytical pages without turning each block into a separate card. */
-.reactenz-page:not(.reactenz-downloads-page) > section:nth-of-type(n+2) {
-    position: relative;
-    overflow: hidden;
+.reactenz-list-control-offset {
+    margin-top: calc(var(--rdb-list-label-height) + var(--rdb-list-label-gap));
 }
 
-.reactenz-page:not(.reactenz-downloads-page) > section:nth-of-type(n+2):nth-of-type(3n+2),
-.reactenz-page:not(.reactenz-downloads-page) > section:nth-of-type(n+2):nth-of-type(3n+3) {
-    margin-inline: 0;
-    padding: 30px 24px;
-    border-radius: 22px;
+.reactenz-page .reactenz-list-controls .reactenz-list-control:is(button, input, select) {
+    height: var(--rdb-list-control-height);
+    min-height: var(--rdb-list-control-height);
+    padding-block: 0;
+    border-radius: 8px !important;
 }
 
-.reactenz-page:not(.reactenz-downloads-page) > section:nth-of-type(n+2):nth-of-type(3n+2) {
-    background: linear-gradient(135deg, rgba(231,242,255,.8), rgba(249,252,255,.62));
-    box-shadow: inset 4px 0 0 rgba(44,127,235,.32);
+.reactenz-page .reactenz-list-controls :is(input, select).reactenz-list-control {
+    font-size: var(--rdb-list-field-font-size);
 }
 
-.reactenz-page:not(.reactenz-downloads-page) > section:nth-of-type(n+2):nth-of-type(3n+3) {
-    background: linear-gradient(135deg, rgba(234,249,246,.74), rgba(250,253,252,.56));
-    box-shadow: inset 4px 0 0 rgba(40,187,168,.28);
+.reactenz-list-status {
+    min-height: var(--rdb-list-control-height);
 }
 
-.reactenz-page:not(.reactenz-downloads-page) > section:nth-of-type(n+2)::after {
-    position: absolute;
-    top: 16px;
-    right: 18px;
-    width: 132px;
-    height: 66px;
-    background: radial-gradient(circle, rgba(38,117,217,.15) 1px, transparent 1.55px);
-    background-size: 13px 13px;
-    content: "";
-    mask-image: linear-gradient(90deg, transparent, #000);
-    opacity: .34;
-    pointer-events: none;
+.reactenz-page .reactenz-list-control:hover {
+    transform: none;
 }
 
-.reactenz-page:not(.reactenz-downloads-page) > section:nth-of-type(n+2) > * {
-    position: relative;
-    z-index: 1;
+.reactenz-page > details > form:is([action="/reactions"], [action="/enzymes"], [action="/hosts"], [action="/relations"]) {
+    --rdb-filter-control-height: 40px;
+    --rdb-filter-field-font-size: 0.875rem;
+    align-items: end;
+    row-gap: 8px;
+    margin-top: 10px;
 }
 
-.reactenz-page:not(.reactenz-downloads-page) > section:nth-of-type(n+2) > h2,
-.reactenz-page:not(.reactenz-downloads-page) > section:nth-of-type(n+2) > div:first-child > h2 {
-    position: relative;
-    padding-left: 18px;
+.reactenz-page > details > form:is([action="/reactions"], [action="/enzymes"], [action="/hosts"], [action="/relations"]) :is(label > input:not([type="checkbox"], [type="radio"]), label > select, button, a) {
+    height: var(--rdb-filter-control-height);
+    min-height: var(--rdb-filter-control-height);
+    padding-block: 0;
+    padding-inline: 12px;
 }
 
-.reactenz-page:not(.reactenz-downloads-page) > section:nth-of-type(n+2) > h2::before,
-.reactenz-page:not(.reactenz-downloads-page) > section:nth-of-type(n+2) > div:first-child > h2::before {
-    position: absolute;
-    top: .17em;
-    left: 0;
-    width: 5px;
-    height: .8em;
-    border-radius: 999px;
-    background: linear-gradient(180deg, #2e83ef, #28bba8);
-    content: "";
+.reactenz-page > details > form:is([action="/reactions"], [action="/enzymes"], [action="/hosts"], [action="/relations"]) :is(label > input, label > select) {
+    margin-top: 4px;
+    font-size: var(--rdb-filter-field-font-size);
 }
 
-/* Search/filter controls become a recognizable data workspace on every list. */
+.reactenz-page > details > form:is([action="/reactions"], [action="/enzymes"], [action="/hosts"], [action="/relations"]) :is(button, a) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.reactenz-list-controls .reactenz-column-group-title {
+    font-size: 0.9375rem !important;
+    line-height: 1.3 !important;
+    letter-spacing: 0.04em;
+}
+
+@media (max-width: 767px) {
+    .reactenz-list-controls {
+        --rdb-list-control-height: 44px;
+        --rdb-list-field-font-size: 1rem;
+    }
+
+    .reactenz-page > details > form:is([action="/reactions"], [action="/enzymes"], [action="/hosts"], [action="/relations"]) {
+        --rdb-filter-control-height: 44px;
+        --rdb-filter-field-font-size: 1rem;
+    }
+
+    .reactenz-page > details > form[action="/hosts"] {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .reactenz-page > details > form[action="/hosts"] > label {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 639px) {
+    .reactenz-list-status {
+        width: 100%;
+        min-height: 0;
+        margin-top: 0;
+    }
+}
+
+/* Search filters and list controls share the same table surface. */
 .reactenz-page:not(.reactenz-downloads-page) > details {
-    position: relative;
-    overflow: hidden;
-    border-color: #d7e5f4 !important;
-    background: linear-gradient(135deg, #f4f8fe, #f4fbf9) !important;
-    box-shadow: 0 12px 34px rgba(45,74,110,.06);
-}
-
-.reactenz-page:not(.reactenz-downloads-page) > details::before {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 4px;
-    background: linear-gradient(180deg, #2e83ef, #28bba8);
-    content: "";
+    border-color: var(--rdb-data-line) !important;
+    background: var(--rdb-data-surface) !important;
 }
 
 .reactenz-page:not(.reactenz-downloads-page) > details summary {
-    color: #155bb8;
+    color: var(--rdb-link);
+}
+
+.reactenz-page:not(.reactenz-downloads-page) > details summary:hover {
+    color: var(--rdb-link-hover);
 }
 
 .reactenz-page:not(.reactenz-downloads-page) > details + div {
-    border-bottom-color: #cfddec !important;
-    background: linear-gradient(90deg, rgba(237,245,255,.54), rgba(239,250,247,.34));
-    padding: 12px 14px !important;
+    border-bottom-color: var(--rdb-data-line) !important;
+    background: var(--rdb-data-muted);
+    padding: var(--rdb-list-block-padding, 12px) 14px !important;
     border-radius: 12px;
 }
 
-/* A restrained blue/green table system now applies to every data surface. */
-.reactenz-page:not(.reactenz-downloads-page) table {
-    background: rgba(255,255,255,.94);
+.reactenz-page table,
+.reactenz-detail table {
+    background: var(--rdb-data-surface);
 }
 
-.reactenz-page:not(.reactenz-downloads-page) thead {
-    background: linear-gradient(90deg, #eaf3ff, #edf9f7) !important;
+.reactenz-page thead,
+.reactenz-detail thead {
+    background: var(--rdb-data-muted) !important;
 }
 
-.reactenz-page:not(.reactenz-downloads-page) tbody tr:nth-child(even) {
-    background: rgba(241,247,255,.46);
+.reactenz-page tbody tr:nth-child(even),
+.reactenz-detail tbody tr:nth-child(even) {
+    background: var(--rdb-data-muted);
 }
 
-.reactenz-page:not(.reactenz-downloads-page) tbody tr:nth-child(4n) {
-    background: rgba(237,249,246,.44);
-}
-
-.reactenz-page:not(.reactenz-downloads-page) tbody tr {
+.reactenz-page tbody tr,
+.reactenz-detail tbody tr {
     transition: background-color 180ms var(--rdb-ease-standard);
 }
 
-.reactenz-page:not(.reactenz-downloads-page) tbody tr:hover {
-    background: #edf5ff !important;
+.reactenz-page tbody tr:hover,
+.reactenz-detail tbody tr:hover {
+    background: var(--rdb-data-hover);
 }
 
-/* Tool, documentation, statistics and about-page content blocks share the
-   same subtle material and interactive response. */
 .reactenz-page:not(.reactenz-downloads-page) article,
 .reactenz-page:not(.reactenz-downloads-page) .reactenz-card,
 .reactenz-page:not(.reactenz-downloads-page) .reactenz-feature-card {
-    border-color: #dbe6f1;
-    background:
-        radial-gradient(circle at 100% 0, rgba(49,133,237,.07), transparent 12rem),
-        linear-gradient(150deg, #fff, #f9fbfe);
+    border-color: var(--rdb-data-line);
+    background: var(--rdb-data-surface);
     transition: border-color 220ms var(--rdb-ease-standard), transform 260ms var(--rdb-ease), box-shadow 260ms var(--rdb-ease);
 }
 
@@ -3425,8 +3177,8 @@ body {
 
 .reactenz-page:not(.reactenz-downloads-page) section form,
 .reactenz-page:not(.reactenz-downloads-page) section [role="search"] {
-    border-color: #d6e4f3 !important;
-    background: linear-gradient(145deg, rgba(255,255,255,.96), rgba(241,247,255,.86));
+    border-color: var(--rdb-data-line) !important;
+    background: var(--rdb-data-surface);
 }
 
 .reactenz-page:not(.reactenz-downloads-page) button[class~="bg-primary"],
@@ -3442,11 +3194,8 @@ body {
         border-radius: 18px;
     }
 
-    .reactenz-page:not(.reactenz-downloads-page) > section:nth-of-type(n+2):nth-of-type(3n+2),
-    .reactenz-page:not(.reactenz-downloads-page) > section:nth-of-type(n+2):nth-of-type(3n+3) {
-        margin-inline: 0;
-        padding: 24px 16px;
-        border-radius: 17px;
+    .reactenz-page:where(:not(.reactenz-downloads-page)) > :where(section:nth-of-type(n+2):not(.reactenz-page-panel, .reactenz-page-compact-hero, .stats-export-strip)) {
+        padding-block-start: 24px;
     }
 }
 
@@ -3821,7 +3570,7 @@ body {
 }
 
 .stats-panel-heading span {
-    color: var(--stats-blue);
+    color: var(--rdb-link);
     font-size: 11px;
     font-weight: 800;
     letter-spacing: .13em;
@@ -3851,11 +3600,6 @@ body {
     min-height: 0;
     padding: 12px 0 22px;
     overflow: visible;
-    border-radius: 18px;
-    background:
-        radial-gradient(circle at 50% 46%, rgba(47, 125, 225, .09), transparent 42%),
-        radial-gradient(circle, rgba(44, 112, 194, .12) 1px, transparent 1.3px);
-    background-size: auto, 22px 22px;
 }
 
 .stats-bubble {
@@ -3881,7 +3625,7 @@ body {
 .stats-host-summary > strong { color: var(--stats-blue); font-size: 30px; line-height: 1; }
 .stats-host-summary span { color: var(--stats-ink); font-size: 13px; font-weight: 750; }
 .stats-host-summary p { max-width: 460px; margin-top: 4px; color: var(--stats-muted); font-size: 12px; line-height: 1.6; }
-.stats-host-summary a { color: var(--stats-blue); font-size: 12px; font-weight: 750; white-space: nowrap; }
+.stats-host-summary a { color: var(--rdb-link); font-size: 12px; font-weight: 750; white-space: nowrap; }
 .stats-bubble-blue { background: linear-gradient(145deg, #398bea, #1657ad); }
 .stats-bubble-teal { background: linear-gradient(145deg, #35bfae, #147a72); }
 .stats-bubble-violet { background: linear-gradient(145deg, #9081df, #5e50ab); }
@@ -3913,7 +3657,7 @@ body {
 }
 
 .stats-host-cloud .stats-panel-heading a {
-    color: var(--stats-blue);
+    color: var(--rdb-link);
     font-weight: 800;
 }
 
@@ -3974,7 +3718,7 @@ body {
 }
 
 .stats-host-note a {
-    color: var(--stats-blue);
+    color: var(--rdb-link);
     font-weight: 800;
 }
 
@@ -4795,60 +4539,42 @@ body {
     }
 }
 
-/* Downloads information architecture: four primary choices, then progressive
-   disclosure for specialist and reproducibility assets. */
+/* Downloads place the three primary choices above the file groups. */
 .reactenz-featured-download-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(20px, 3vw, 42px);
 }
 
 .reactenz-featured-download {
     display: flex;
-    min-height: 280px;
+    min-width: 0;
     flex-direction: column;
-    padding: 25px;
-    border: 1px solid #dce6f1;
-    border-top: 4px solid #2f7de1;
-    border-radius: 20px;
-    background: rgba(255,255,255,.94);
-    box-shadow: 0 16px 38px rgba(35,66,101,.06);
-    transition: transform 200ms var(--rdb-ease-standard), box-shadow 200ms var(--rdb-ease-standard);
+    padding-block: 8px 10px;
 }
 
-.reactenz-featured-download:nth-child(2n) { border-top-color: #28aa9b; }
-.reactenz-featured-download:hover { transform: translateY(-4px); box-shadow: 0 22px 46px rgba(35,66,101,.11); }
-.reactenz-featured-download > p { margin: 0 0 13px; color: #2876d7; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.reactenz-featured-download > p { margin: 0 0 13px; color: var(--rdb-link); font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .reactenz-featured-download h3 { color: #16263b; font-size: 24px; line-height: 1.25; }
 .reactenz-featured-download > div { margin-top: 13px; color: #66768b; font-size: 14px; line-height: 1.7; }
 .reactenz-featured-download footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 24px; }
 .reactenz-featured-download footer > span { color: #718198; font-size: 12px; font-weight: 700; }
 
-.reactenz-download-disclosure-list {
-    display: grid;
-    gap: 12px;
+.reactenz-downloads-page .reactenz-download-disclosure {
+    margin-top: 0;
+    border-top: 1px solid var(--rdb-data-line);
+    border-radius: 0 !important;
 }
 
-.reactenz-download-disclosure {
-    overflow: hidden;
-    border: 1px solid #dce6f1;
-    border-radius: 18px;
-    background: rgba(255,255,255,.9);
-    transition: border-color 180ms ease, box-shadow 180ms ease;
-}
-
-.reactenz-download-disclosure[open] {
-    border-color: #b9d3f0;
-    box-shadow: 0 18px 42px rgba(35,66,101,.07);
+.reactenz-downloads-page .reactenz-download-disclosure:last-child {
+    border-bottom: 1px solid var(--rdb-data-line);
 }
 
 .reactenz-download-disclosure > summary {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 28px;
-    min-height: 116px;
-    padding: 22px 26px;
+    gap: 20px;
+    padding: 20px 2px;
     cursor: pointer;
     list-style: none;
     transition: background 180ms ease;
@@ -4857,13 +4583,13 @@ body {
 .reactenz-download-disclosure > summary::-webkit-details-marker { display: none; }
 .reactenz-download-disclosure > summary:hover { background: #f4f8fd; }
 .reactenz-download-disclosure > summary > div { min-width: 0; }
-.reactenz-download-disclosure > summary p { margin: 0 0 6px; color: #2876d7; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.reactenz-download-disclosure > summary p { margin: 0 0 6px; color: var(--rdb-link); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .reactenz-download-disclosure > summary h2 { color: #17263a; font-size: clamp(1rem, 1.15vw, 1.125rem); line-height: 1.3; }
 .reactenz-download-disclosure > summary > div > div { max-width: none; margin-top: 7px; color: #66768b; font-size: 13px; line-height: 1.55; }
 .reactenz-download-disclosure > summary > span { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 12px; color: #66768b; font-size: 12px; font-weight: 750; white-space: nowrap; }
 .reactenz-download-disclosure > summary svg { width: 22px; height: 22px; color: #2f7de1; transition: transform 220ms var(--rdb-ease-standard); }
 .reactenz-download-disclosure[open] > summary svg { transform: rotate(180deg); }
-.reactenz-download-disclosure-body { padding: 0 20px 20px; animation: reactenz-corporate-reveal 240ms ease both; }
+.reactenz-download-disclosure-body { padding-bottom: 20px; animation: reactenz-corporate-reveal 240ms ease both; }
 
 .reactenz-filtered-export {
     display: flex;
@@ -4878,7 +4604,7 @@ body {
 
 .reactenz-filtered-export h3 { color: #17263a; font-size: 18px; }
 .reactenz-filtered-export p { max-width: 470px; margin-top: 6px; color: #66768b; font-size: 12px; line-height: 1.55; }
-.reactenz-download-text-link { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 58px; padding: 14px 18px; border: 1px solid #dce6f1; border-radius: 14px; color: #1f65bb; background: #f7faff; font-size: 14px; font-weight: 750; }
+.reactenz-download-text-link { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 58px; padding: 14px 18px; border: 1px solid #dce6f1; border-radius: 14px; color: var(--rdb-link); background: #f7faff; font-size: 14px; font-weight: 750; }
 .reactenz-download-text-link span { transition: transform 180ms ease; }
 .reactenz-download-text-link:hover span { transform: translateX(4px); }
 
@@ -4899,8 +4625,6 @@ body {
 .reactenz-download-support-strip nav a { border: 1px solid rgba(255,255,255,.42); border-radius: 10px; padding: 11px 15px; color: #fff; font-size: 13px; font-weight: 750; transition: background 170ms ease, border-color 170ms ease; }
 .reactenz-download-support-strip nav a:hover { border-color: #fff; background: rgba(255,255,255,.1); }
 
-.dark .reactenz-featured-download,
-.dark .reactenz-download-disclosure,
 .dark .reactenz-filtered-export { border-color: #2b4059; background: rgba(21,37,57,.94); }
 .dark .reactenz-featured-download h3,
 .dark .reactenz-download-disclosure > summary h2,
@@ -4910,19 +4634,15 @@ body {
 .dark .reactenz-filtered-export p { color: #9fb0c4; }
 .dark .reactenz-download-disclosure > summary:hover { background: #1b3048; }
 
-@media (max-width: 1199px) {
-    .reactenz-featured-download-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .reactenz-featured-download { min-height: 250px; }
-}
-
 @media (max-width: 767px) {
-    .reactenz-featured-download-grid { grid-template-columns: 1fr; }
-    .reactenz-featured-download { min-height: 0; padding: 21px; }
-    .reactenz-featured-download footer { align-items: stretch; flex-direction: column; }
-    .reactenz-download-disclosure > summary { align-items: flex-start; min-height: 0; padding: 20px 17px; }
+    .reactenz-featured-download-grid { grid-template-columns: 1fr; gap: 0; }
+    .reactenz-featured-download { padding-block: 16px; }
+    .reactenz-featured-download + .reactenz-featured-download { border-top: 1px solid var(--rdb-data-line); }
+    .reactenz-featured-download footer { flex-wrap: wrap; }
+    .reactenz-download-disclosure > summary { align-items: flex-start; gap: 12px; padding-block: 16px; }
     .reactenz-download-disclosure > summary > span { margin-top: 4px; font-size: 0; }
     .reactenz-download-disclosure > summary > span svg { width: 24px; height: 24px; }
-    .reactenz-download-disclosure-body { padding: 0 10px 12px; }
+    .reactenz-download-disclosure-body { padding-bottom: 16px; }
     .reactenz-filtered-export { align-items: stretch; flex-direction: column; }
     .reactenz-download-support-strip { align-items: stretch; flex-direction: column; padding: 24px 20px !important; }
     .reactenz-download-support-strip nav { display: grid; }
@@ -5244,14 +4964,14 @@ body {
 
 .reactenz-host-model-link {
     display: inline-block;
-    color: var(--color-primary);
+    color: var(--rdb-link);
     text-decoration: none;
     transition: color 170ms ease;
 }
 
 .reactenz-host-model-link:hover,
 .reactenz-host-model-link:focus-visible {
-    color: #165cab;
+    color: var(--rdb-link-hover);
     text-decoration: underline;
     text-underline-offset: 4px;
 }
@@ -5360,7 +5080,7 @@ body {
 .reactenz-host-api-link {
     flex: 0 0 auto;
     padding: 8px 0;
-    color: var(--color-primary);
+    color: var(--rdb-link);
     font-size: 13px;
     font-weight: 750;
     white-space: nowrap;
@@ -5582,10 +5302,24 @@ h2.reactenz-tools-section-title {
     font-size: 11px !important;
 }
 
-.reactenz-home .reactenz-section-heading h2 {
-    font-size: clamp(1.75rem, 2.9vw, 2.55rem) !important;
-    line-height: 1.15;
-    letter-spacing: -0.03em;
+.reactenz-home .reactenz-explore-title {
+    margin: 0 0 24px;
+    color: var(--rdb-ink);
+    font-size: clamp(1.5rem, 2.2vw, 1.875rem);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+    scroll-margin-top: 6rem;
+}
+
+.reactenz-home .reactenz-workflow-grid article {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.reactenz-home .reactenz-workflow-grid article > a {
+    margin-top: auto;
 }
 
 .reactenz-home .reactenz-home-cta h2 {
@@ -5619,10 +5353,6 @@ h2.reactenz-tools-section-title {
 }
 
 @media (min-width: 1280px) {
-    .reactenz-home .reactenz-section-heading h2 {
-        font-size: clamp(2rem, 2.55vw, 2.55rem) !important;
-    }
-
     .reactenz-home .reactenz-home-cta h2 {
         font-size: clamp(1.95rem, 2.4vw, 2.35rem) !important;
     }
@@ -5645,5 +5375,117 @@ h2.reactenz-tools-section-title {
 
     .reactenz-home .reactenz-workflow-grid a {
         font-size: 12px !important;
+    }
+}
+
+/* Homepage search guidance inherits the existing typography and hero palette. */
+.reactenz-hero-search .reactenz-home-search-help {
+    margin: 10px 0 0;
+    color: #b9c8d9;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.65;
+}
+.reactenz-hero-search .reactenz-home-search-examples {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 14px;
+    row-gap: 0;
+    margin: 5px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.reactenz-hero-search .reactenz-home-search-example-label {
+    color: #b9c8d9;
+    font-size: 12px;
+    line-height: 32px;
+}
+.reactenz-hero-search .reactenz-home-search-example {
+    min-height: 32px;
+    padding: 4px 0;
+    border: 0;
+    border-radius: 2px;
+    background: transparent;
+    color: #c3ddfc;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.6;
+    letter-spacing: normal;
+    text-align: left;
+    text-transform: none;
+    white-space: nowrap;
+}
+.reactenz-hero-search .reactenz-home-search-example:hover {
+    background: transparent;
+    color: #fff;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.reactenz-hero-search .reactenz-home-structure-search {
+    margin: 5px 0 0;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.65;
+}
+.reactenz-home-structure-search a {
+    display: inline-flex;
+    min-height: 32px;
+    align-items: center;
+    gap: 6px;
+    color: #c3ddfc;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.reactenz-home-structure-search a:hover { color: #fff; }
+.reactenz-home-search-example:focus-visible,
+.reactenz-home-structure-search a:focus-visible {
+    outline: 2px solid #91c9ff;
+    outline-offset: 3px;
+}
+@media (pointer: coarse) {
+    .reactenz-hero-search .reactenz-home-search-example,
+    .reactenz-home-structure-search a { min-height: 44px; }
+}
+
+/* Compact search workspace and accessible controls on small screens. */
+.reactenz-search-help[open] summary { border-bottom: 1px solid var(--color-border, #d9e0e8); }
+@media (max-width: 767px) {
+  .reactenz-search-page { padding-top: 1rem !important; }
+  .reactenz-search-page .reactenz-page-compact-hero { padding: 1rem !important; margin-bottom: 0 !important; }
+  .reactenz-search-page .reactenz-search-hero-title { font-size: 1.6rem !important; line-height: 1.2 !important; }
+  .reactenz-search-page .reactenz-search-hero-lede { font-size: .85rem !important; line-height: 1.5 !important; margin-top: .5rem !important; }
+  .reactenz-search-page #transformation-search { margin-top: 1rem !important; }
+  .reactenz-search-page #transformation-search form { padding: 1rem !important; }
+  .reactenz-page input, .reactenz-page textarea, .reactenz-page select { font-size: 16px !important; }
+  .reactenz-page button, .reactenz-detail button { touch-action: manipulation; }
+  .reactenz-page [role="status"], .reactenz-detail [role="status"] { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 1023px) {
+    .reactenz-site-header .reactenz-header-panel:not(.is-open) { display: none; }
+    .reactenz-site-header .reactenz-header-panel.is-open {
+        overflow-y: auto;
+        max-height: calc(100dvh - 68px);
+        overscroll-behavior: contain;
+    }
+    .reactenz-site-header .reactenz-nav {
+        display: flex;
+        height: auto;
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .reactenz-site-header .reactenz-nav > * { height: auto; flex: none; }
+    .reactenz-site-header .reactenz-nav-summary { height: auto; }
+    .reactenz-site-header .reactenz-nav-dropdown { display: block; }
+    .reactenz-site-header .reactenz-nav-dropdown:not([open]) > .reactenz-nav-submenu { display: none; }
+    .reactenz-site-header .reactenz-nav-dropdown[open] > .reactenz-nav-submenu {
+        display: grid;
+        position: static;
+        inset: auto;
+        transform: none;
+        width: auto;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }

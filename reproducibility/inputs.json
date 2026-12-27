@@ -1,0 +1,78 @@
+{
+  "version": "1.0",
+  "snapshot": "1.0-20261130-public-ids.6",
+  "source_snapshot": "1.0-20261130-public-ids.5",
+  "catalog_sha256": "faead66ad646446531b0656964a9af6cd5ac609efe23869c3c1c918565205a4f",
+  "files": [
+    {
+      "path": "download_bundle/tables/experimental_expression_candidates.tsv.gz",
+      "name": "experimental_expression_candidates.tsv.gz",
+      "size": 798536,
+      "sha256": "f4d1ccf52ea7818b4e91b980fa129c0c4ae6b145a42c95500694afcab726b1bb",
+      "rows": 14869
+    },
+    {
+      "path": "download_bundle/tables/web_alphafold_mappings.tsv.gz",
+      "name": "web_alphafold_mappings.tsv.gz",
+      "size": 6011333,
+      "sha256": "71aa86339ffacb1e25b7f1100aaa3e2a8b40f42428029aea7a1c50fc51dfad98",
+      "rows": 150568
+    },
+    {
+      "path": "download_bundle/tables/web_enzymes.tsv.gz",
+      "name": "web_enzymes.tsv.gz",
+      "size": 28048760,
+      "sha256": "3640d812a637b99946fe3b1323a60896be6e1c675d5e4fa5d37fa0d658d58fc7",
+      "rows": 159987
+    },
+    {
+      "path": "download_bundle/tables/web_kinetics.tsv.gz",
+      "name": "web_kinetics.tsv.gz",
+      "size": 7311809,
+      "sha256": "ef6edec01a24ed2e3ba6d39f58e84d0765f073c5c001a8aa5eb880775442e3fe",
+      "rows": 89840
+    },
+    {
+      "path": "download_bundle/tables/web_pdb_mappings.tsv.gz",
+      "name": "web_pdb_mappings.tsv.gz",
+      "size": 183984,
+      "sha256": "57c19994ab1c12e45e39c231c01b17e7ebbe02f86fd1166dd8b706594c4e253e",
+      "rows": 22335
+    },
+    {
+      "path": "download_bundle/tables/web_reaction_compounds.tsv.gz",
+      "name": "web_reaction_compounds.tsv.gz",
+      "size": 5287103,
+      "sha256": "e0178e4bc6d0fc5e5463b7414121f5b758b2ca08c0c9580d4856ecbdad84bd5b",
+      "rows": 109646
+    },
+    {
+      "path": "download_bundle/tables/web_reaction_enzymes.tsv.gz",
+      "name": "web_reaction_enzymes.tsv.gz",
+      "size": 5424541,
+      "sha256": "53efd52e367a97fc6f196ca9f17cc29103551dfda7d1b77ef617c622d21df572",
+      "rows": 249032
+    },
+    {
+      "path": "download_bundle/tables/web_reactions.tsv.gz",
+      "name": "web_reactions.tsv.gz",
+      "size": 868678,
+      "sha256": "57fb60203cc022f6a255fa6718e1bf2652b9df438be819a86dfe28a6637761f2",
+      "rows": 23598
+    },
+    {
+      "path": "download_bundle/tables/web_xrefs.tsv.gz",
+      "name": "web_xrefs.tsv.gz",
+      "size": 7597089,
+      "sha256": "93d807cc4c090e77ae93e0647ed32bb4b90455b0c06b5f63d8e5c0ac6c1488fd",
+      "rows": 1000218
+    },
+    {
+      "path": "download_bundle/tables/host_model_reaction_matches.tsv.gz",
+      "name": "host_model_reaction_matches.tsv.gz",
+      "size": 384830,
+      "sha256": "58e9470bec5639a9dd466499e7967e428359672ad06caf81bc6783e650f505e5",
+      "rows": 5474
+    }
+  ]
+}

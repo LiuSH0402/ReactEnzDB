@@ -1,3 +1,7 @@
+import ActiveBrowseFilters from "@/components/ReactEnz/ActiveBrowseFilters";
+import { activeBrowseFilters } from "@/lib/activeBrowseFilters";
+import BrowseFilterError from "@/components/ReactEnz/BrowseFilterError";
+import { browseNumericFilterError } from "@/lib/browseNumericFilters";
 import Link from "next/link";
 import type { Metadata } from "next";
 import Badge from "@/components/ReactEnz/Badge";
@@ -5,7 +9,7 @@ import DataListControls from "@/components/ReactEnz/DataListControls";
 import EnzymeTable from "@/components/ReactEnz/EnzymeTable";
 import ReactionTable from "@/components/ReactEnz/ReactionTable";
 import RowSelectAll from "@/components/ReactEnz/RowSelectAll";
-import SortableHeader from "@/components/ReactEnz/SortableHeader";
+import SortableHeader, { detailFromList } from "@/components/ReactEnz/SortableHeader";
 import { getOrganism, searchEnzymes, searchOrganismsPage, searchReactions } from "@/lib/reactenzdb";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +41,9 @@ function evidenceTone(score = 0): "green" | "blue" | "amber" | "slate" {
 
 export default async function OrganismsPage({ searchParams }: PageProps) {
   const params = await searchParams;
+  const activeFilterCount = activeBrowseFilters("organisms", params).length;
+  const numericError = browseNumericFilterError(params);
+  if (numericError) return <BrowseFilterError message={numericError} resetHref="/organisms" />;
   const q = single(params.q) ?? "";
   const selectedOrganism = single(params.organism) ?? "";
   const sort = single(params.sort) ?? "completeness";
@@ -44,12 +51,24 @@ export default async function OrganismsPage({ searchParams }: PageProps) {
   const page = intParam(single(params.page), 1);
   const pageSize = intParam(single(params.pageSize), 20);
   const minEvidenceScore = single(params.minEvidenceScore) ?? "";
-  const result = searchOrganismsPage({ q, sort, dir, page, pageSize, minEvidenceScore });
+  const queryFilters = {
+    maxEvidenceScore: single(params.maxEvidenceScore),
+    minEnzymes: single(params.minEnzymes),
+    maxEnzymes: single(params.maxEnzymes),
+    minReactions: single(params.minReactions),
+    maxReactions: single(params.maxReactions),
+    minRelations: single(params.minRelations),
+    maxRelations: single(params.maxRelations),
+    minChassis: single(params.minChassis),
+    maxChassis: single(params.maxChassis),
+    hasStructure: single(params.hasStructure),
+  };
+  const result = searchOrganismsPage({ q, sort, dir, page, pageSize, minEvidenceScore, ...queryFilters });
   const organisms = result.rows;
   const selected = selectedOrganism ? getOrganism(selectedOrganism) : null;
   const selectedOrganismName = selected?.organism ?? selectedOrganism;
-  const selectedEnzymes = selected ? searchEnzymes({ organism: selected.organism, sequenceOnly: false, limit: 80 }) : [];
-  const selectedReactions = selected ? searchReactions({ organism: selected.organism, complete: false, limit: 80 }) : [];
+  const selectedEnzymes = selected ? searchEnzymes({ organismId: selected.reactenz_organism_id, limit: 80 }) : [];
+  const selectedReactions = selected ? searchReactions({ organismId: selected.reactenz_organism_id, limit: 80 }) : [];
   const sortConfig = { pathname: "/organisms", searchParams: params, currentSort: sort, currentDir: dir };
 
   return (
@@ -65,8 +84,9 @@ export default async function OrganismsPage({ searchParams }: PageProps) {
       </div>
 
       <details className="mb-4 rounded-2xl border border-border bg-white p-4 dark:border-dark_border dark:bg-darkmode">
-        <summary className="cursor-pointer list-none text-sm font-semibold uppercase tracking-[0.14em] text-primary">▾ Filter source organisms</summary>
+        <summary className="cursor-pointer list-none text-sm font-semibold uppercase tracking-[0.14em] text-primary">▾ Filter source organisms{activeFilterCount ? ` · ${activeFilterCount} active` : ""}</summary>
         <form action="/organisms" className="mt-4 grid gap-3 md:grid-cols-[1fr_220px_auto]">
+          {Object.entries(queryFilters).filter(([, value]) => value).map(([key, value]) => <input type="hidden" key={key} name={key} value={value} />)}
           <input type="hidden" name="sort" value={sort} />
           <input type="hidden" name="dir" value={dir} />
           <input type="hidden" name="pageSize" value={result.pageSize} />
@@ -82,6 +102,7 @@ export default async function OrganismsPage({ searchParams }: PageProps) {
           </div>
         </form>
       </details>
+      <ActiveBrowseFilters entity="organisms" params={params} />
 
       <DataListControls
         tableId="organisms-table"
@@ -121,14 +142,14 @@ export default async function OrganismsPage({ searchParams }: PageProps) {
           ) : (
             <p className="mb-6 text-muted">No exact organism match in the web release.</p>
           )}
-          <div className="mb-6 flex flex-wrap gap-3 text-sm font-bold">
-            <Link className="rounded-full bg-primary px-4 py-2 text-white" href={`/reactions?organism=${encodeURIComponent(selectedOrganismName)}&complete=false`}>
+          {selected && <div className="mb-6 flex flex-wrap gap-3 text-sm font-bold">
+            <Link className="rounded-full bg-primary px-4 py-2 text-white" href={`/reactions?organismId=${selected.reactenz_organism_id}`}>
               View related reactions
             </Link>
-            <Link className="rounded-full border border-primary px-4 py-2 text-primary" href={`/enzymes?organism=${encodeURIComponent(selectedOrganismName)}&sequence=false`}>
+            <Link className="rounded-full border border-primary px-4 py-2 text-primary" href={`/enzymes?organismId=${selected.reactenz_organism_id}`}>
               View related enzymes
             </Link>
-          </div>
+          </div>}
           <div className="grid gap-8">
             <div>
               <h3 className="mb-4">Representative reactions</h3>
@@ -142,7 +163,9 @@ export default async function OrganismsPage({ searchParams }: PageProps) {
         </section>
       ) : null}
 
-      <div data-table="organisms-table" className="overflow-hidden rounded-[24px] border border-border bg-white dark:border-dark_border dark:bg-darkmode">
+      <p className="mb-2 text-xs text-muted lg:hidden">Swipe to see more columns.</p>
+      <div data-table="organisms-table" role="region" aria-label="Source organism results" tabIndex={0}
+        className="overflow-x-auto rounded-[24px] border border-border bg-white focus-visible:outline-2 focus-visible:outline-primary dark:border-dark_border dark:bg-darkmode">
         <table className="w-full min-w-[1160px] text-left">
           <thead className="bg-hero-bg text-sm uppercase tracking-wider text-muted dark:bg-dark_b">
             <tr>
@@ -172,19 +195,19 @@ export default async function OrganismsPage({ searchParams }: PageProps) {
                   />
                 </td>
                 <td data-col="reactenz_id" className="px-5 py-4 font-bold text-primary">
-                  <Link href={`/organisms/${row.reactenz_organism_id}`}>{row.reactenz_organism_id}</Link>
+                  <Link href={detailFromList(`/organisms/${row.reactenz_organism_id}`, sortConfig)}>{row.reactenz_organism_id}</Link>
                 </td>
                 <td data-col="organism" className="px-5 py-4 font-semibold text-midnight_text dark:text-white">
-                  <Link href={`/organisms/${row.reactenz_organism_id}`}>{row.organism}</Link>
+                  <Link href={detailFromList(`/organisms/${row.reactenz_organism_id}`, sortConfig)}>{row.organism}</Link>
                 </td>
                 <td data-col="enzymes" className="px-5 py-4">
-                  <Link className="font-semibold text-primary hover:underline" href={`/enzymes?organism=${encodeURIComponent(row.organism)}&sequence=false`}>
+                  <Link className="font-semibold text-primary hover:underline" href={`/enzymes?organismId=${row.reactenz_organism_id}`}>
                     {row.enzyme_count.toLocaleString()}
                   </Link>
                 </td>
                 <td data-col="reactions" className="px-5 py-4">{row.reaction_count.toLocaleString()}</td>
                 <td data-col="structure" className="px-5 py-4">
-                  <Link className="font-semibold text-primary hover:underline" href={`/enzymes?organism=${encodeURIComponent(row.organism)}&hasStructure=yes&sequence=false`}>
+                  <Link className="font-semibold text-primary hover:underline" href={`/enzymes?organismId=${row.reactenz_organism_id}&hasStructure=yes`}>
                     {(row.structured_enzyme_count ?? 0).toLocaleString()}
                   </Link>
                 </td>
@@ -196,12 +219,12 @@ export default async function OrganismsPage({ searchParams }: PageProps) {
                 <td data-col="relations" className="px-5 py-4">{row.relation_count.toLocaleString()}</td>
                 <td data-col="chassis" className="px-5 py-4">{row.chassis_count.toLocaleString()}</td>
                 <td data-col="pdb" className="px-5 py-4">
-                  <Link className="font-semibold text-primary hover:underline" href={`/enzymes?organism=${encodeURIComponent(row.organism)}&hasPdb=yes&sequence=false`}>
+                  <Link className="font-semibold text-primary hover:underline" href={`/enzymes?organismId=${row.reactenz_organism_id}&hasPdb=yes`}>
                     {(row.pdb_enzyme_count ?? 0).toLocaleString()}
                   </Link>
                 </td>
                 <td data-col="alphafold" className="px-5 py-4">
-                  <Link className="font-semibold text-primary hover:underline" href={`/enzymes?organism=${encodeURIComponent(row.organism)}&hasAlphaFold=yes&sequence=false`}>
+                  <Link className="font-semibold text-primary hover:underline" href={`/enzymes?organismId=${row.reactenz_organism_id}&hasAlphaFold=yes`}>
                     {(row.alphafold_enzyme_count ?? 0).toLocaleString()}
                   </Link>
                 </td>

@@ -6,7 +6,7 @@ import test from "node:test";
 
 const projectRoot = path.resolve(import.meta.dirname, "..");
 const script = path.join(projectRoot, "scripts", "reaction_smiles_search.py");
-const python = process.env.REACTENZDB_PYTHON || "python";
+const python = process.env.REACTENZDB_PYTHON || "D:\\Anaconda\\envs\\ReactEnzDB\\python.exe";
 
 function canonicalize(terms) {
   const result = spawnSync(python, [script, "--canonicalize"], {

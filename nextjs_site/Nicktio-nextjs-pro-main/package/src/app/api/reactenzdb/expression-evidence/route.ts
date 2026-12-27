@@ -18,6 +18,7 @@ export async function GET(request: Request) {
     overview: getExpressionEvidenceOverview(),
     top_hosts: getExpressionHosts(20),
     pagination: { total: result.total, page: result.page, page_size: result.pageSize, total_pages: result.totalPages },
+    counting_boundary: "Candidate records, source articles and reaction association rows are separate counts; none is an independent experiment count. Automatic extraction and source-field checks do not establish complete human review.",
     evidence_boundary: "Machine-extracted candidates remain pending human review. No candidate is not negative expression evidence.",
   });
 }

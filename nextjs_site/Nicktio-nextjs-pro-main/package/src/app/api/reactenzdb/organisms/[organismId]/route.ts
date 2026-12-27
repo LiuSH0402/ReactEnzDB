@@ -32,8 +32,8 @@ export async function GET(request: Request, context: RouteContext) {
 
     const data: Record<string, unknown> = { organism };
     if (hasInclude(includes, "records")) data.records = getOrganismRecords(organism.organism, limit);
-    if (hasInclude(includes, "reactions")) data.reactions = searchReactions({ organism: organism.organism, limit });
-    if (hasInclude(includes, "enzymes")) data.enzymes = searchEnzymes({ organism: organism.organism, limit });
+    if (hasInclude(includes, "reactions")) data.reactions = searchReactions({ organismId: organism.reactenz_organism_id, limit });
+    if (hasInclude(includes, "enzymes")) data.enzymes = searchEnzymes({ organismId: organism.reactenz_organism_id, limit });
     if (hasInclude(includes, "chassis")) data.chassis = getOrganismChassis(organism.organism, limit);
 
     return apiJson(data, {

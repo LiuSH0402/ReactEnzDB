@@ -5,29 +5,32 @@ import test from "node:test";
 
 const projectRoot = path.resolve(import.meta.dirname, "..");
 const read = (...parts) => fs.readFileSync(path.join(projectRoot, ...parts), "utf8");
-const field = read("src", "components", "ReactEnz", "StructureSearchField.tsx");
+const field = [read("src", "components", "ReactEnz", "StructureSearchField.tsx"), read("src", "lib", "chemicalFileInput.ts"), read("src", "lib", "jsmeLoader.ts")].join("\n");
 const help = read("src", "app", "help", "page.tsx");
 const jsmeNotice = read("public", "jsme", "NOTICE.txt");
 const gset = read("src", "components", "ReactEnz", "RetrosynthesisWorkbench.tsx");
 const retrobiocat = read("src", "components", "ReactEnz", "RetroBioCatPlanner.tsx");
 const subnetx = read("src", "components", "ReactEnz", "SubNetXExtractor.tsx");
 
-test("search structure entry converts a drawn or MOL structure, not a picture", () => {
-  assert.match(field, /Draw structure/);
-  assert.match(field, /Load MOL\/SDF/);
+test("structure entry keeps chemical-file import and supports opt-in image review on Search and Tools", () => {
+  assert.match(field, />\s*Draw\s*<\/button>/);
+  assert.match(field, /Upload MOL\/SDF/);
   assert.match(field, /Use this structure/);
   assert.match(field, /\/jsme\/jsme\.nocache\.js/);
-  assert.match(field, /Pictures of molecules are not converted/);
-  assert.match(field, /PNG, JPEG, and SVG screenshots are not converted/);
+  assert.match(field, /Upload MOL\/SDF accepts chemical structure files/);
   assert.match(field, /Save As MDL Molfile/);
   assert.match(field, /readGenericMolecularInput/);
   assert.match(field, /smiles\(\)/);
-  assert.doesNotMatch(field, /DECIMER|OSRA|MolScribe|img2mol/i);
-  assert.match(help, /On Search and on each Tools runner, use Draw structure or Load MOL\/SDF/);
-  assert.match(help, /Pictures of molecules \(PNG, JPEG, SVG screenshots\) are not converted/);
+  assert.match(field, /allowImageRecognition = false/);
+  assert.match(field, /Upload image/);
+  assert.match(field, /Confirm and use structure/);
+  assert.match(field, /\/api\/structure\/recognize/);
+  assert.match(help, /Image recognition suggests a structure for you to review/);
+  assert.match(help, /images are processed on the ReactEnzDB server/);
   for (const tool of [gset, retrobiocat, subnetx]) {
     assert.match(tool, /StructureSearchField/);
     assert.match(tool, /replaceOnApply/);
+    assert.match(tool, /allowImageRecognition/);
   }
   assert.match(jsmeNotice, /JSME Molecule Editor 2024\.04\.29/);
   assert.ok(fs.existsSync(path.join(projectRoot, "public", "jsme", "jsme.nocache.js")));

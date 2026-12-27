@@ -1,3 +1,7 @@
+# Historical packaging notes
+
+These notes describe the November source package at commit 5750e37. See [1.0 validation](VALIDATION.md) for the submission checks.
+
 # Source adaptations
 
 This repository is an independent copy of the application and processing code. Preparing it did not change the deployed service.

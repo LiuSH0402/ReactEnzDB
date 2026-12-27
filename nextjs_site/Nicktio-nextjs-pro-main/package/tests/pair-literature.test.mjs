@@ -20,7 +20,7 @@ const lib=require("../src/lib/pairLiterature.ts");
 const evidence=require("../src/lib/evidence-release.ts");
 const route=require("../src/app/api/retrosynthesis/evidence/route.ts");
 const data=JSON.parse(fs.readFileSync(path.join(site,"public/data/reaction-enzyme-literature.json"),"utf8"));
-const native=fs.existsSync(path.resolve(process.env.REACTENZDB_RELEASE_DIR || path.resolve(site, "../../../web_release"), "reactenzdb_web.db"));
+const native=fs.existsSync(path.resolve(site,"../../../web_release/reactenzdb_web.db"));
 
 test("literature records require both exact identities and never propagate to other CADs", () => {
   assert.equal(lib.getPairLiterature("R03262","E115312").length,1);
@@ -55,7 +55,7 @@ test("notes match native protein sequences and existing public pairs",{skip:!nat
     const enzyme=getEnzyme(row.reactenz_enzyme_id);const reaction=getReaction(row.reactenz_reaction_id);
     assert.equal(enzyme.biopart_id,row.biopart_id);assert.equal(reaction.reaction_id,row.reaction_id);
     assert.equal(crypto.createHash("sha256").update(enzyme.protein_sequence).digest("hex"),row.native_sequence_sha256);
-    assert.ok(querySqliteParams(path.resolve(process.env.REACTENZDB_RELEASE_DIR || path.resolve(site, "../../../web_release"), "reactenzdb_web.db"),"SELECT 1 FROM web_reaction_enzymes WHERE reaction_id=? AND biopart_id=?",[row.reaction_id,row.biopart_id]).length);
+    assert.ok(querySqliteParams(path.resolve(site,"../../../web_release/reactenzdb_web.db"),"SELECT 1 FROM web_reaction_enzymes WHERE reaction_id=? AND biopart_id=?",[row.reaction_id,row.biopart_id]).length);
   }
 });
 

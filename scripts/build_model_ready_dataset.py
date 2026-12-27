@@ -67,7 +67,9 @@ CURRENCY_PATTERNS = [
 ]
 
 FORMULA_TOKEN = re.compile(r"([A-Z][a-z]?)(\d*)")
-LEADING_COEFF = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\b")
+# A coefficient must end or be separated from a name by whitespace; locants
+# such as "11-deoxycorticosterone" and "3',5'-di-C-glucosylphloretin" are names.
+LEADING_COEFF = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)(?=\s|$)")
 
 
 def log(message: str) -> None:

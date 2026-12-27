@@ -1,0 +1,20 @@
+Resource	Substrates / products	Small-molecule structures	Sequence / accession	Source organism	Protein structure	Kinetic parameters	pH / temp.	Variant / construct	Expression host / chassis	Linked publication	Kinetic rate law	Reaction rule	Catalytic site	n
+ReactEnzDB 1.0	✓	✓	✓	✓	✓	✓	✓	✓	✓	✓	-	✓	✓	12
+RDBSB	✓	✓	✓	✓	✓	✓	✓	✓	✓	✓	-	-	-	10
+RetroBioCat	✓	✓	✓	✓	✓	✓	✓	✓	-	✓	-	✓	-	10
+Selenzyme / RF	✓	✓	✓	✓	-	-	-	-	-	-	-	-	✓	5
+Rhea	✓	✓	✓	-	-	-	-	-	-	✓	-	-	-	4
+UniProtKB	✓	✓	✓	✓	✓	✓	✓	✓	-	✓	-	-	✓	10
+BRENDA	✓	✓	✓	✓	✓	✓	✓	✓	✓	✓	-	-	-	10
+SABIO-RK	✓	✓	✓	✓	-	✓	✓	✓	✓	✓	✓	-	-	10
+KEGG REACTION	✓	✓	-	-	-	-	-	-	-	-	-	✓	-	3
+MetaCyc	✓	✓	✓	✓	✓	✓	✓	-	-	✓	-	-	-	8
+BKMS-react	✓	-	-	-	-	-	-	-	-	-	-	-	-	1
+MetaNetX / MNXref	✓	✓	✓	-	-	-	-	-	-	-	-	-	-	3
+EnzymeMap	✓	✓	✓	✓	-	-	-	-	-	-	-	-	-	4
+RetroRules	✓	✓	✓	-	-	-	-	-	-	-	-	✓	-	4
+ENZYME (ExPASy)	✓	-	✓	-	-	-	-	-	-	-	-	-	-	2
+M-CSA	✓	✓	✓	✓	✓	-	-	-	-	✓	-	-	✓	7
+IntEnzyDB	-	-	✓	✓	✓	✓	✓	✓	-	✓	-	-	✓	8
+STRENDA DB	✓	-	✓	✓	-	✓	✓	✓	✓	✓	-	-	-	8
+ProtaBank	-	-	✓	-	✓	✓	✓	✓	-	✓	-	-	-	6

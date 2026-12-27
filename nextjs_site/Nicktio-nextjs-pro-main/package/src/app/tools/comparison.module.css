@@ -1,0 +1,29 @@
+.ruled {
+  overflow-x: auto;
+  border-block: 1px solid var(--rdb-data-line);
+}
+
+.ruled table {
+  border-collapse: collapse;
+}
+
+.ruled table tbody tr + tr td {
+  border-block-start: 1px solid var(--rdb-data-line);
+}
+
+.ruled table thead th {
+  border-bottom: 1px solid var(--rdb-data-line);
+}
+
+.ruled table tbody tr:nth-child(n) {
+  background: var(--rdb-data-surface);
+}
+
+.ruled table tbody tr:hover {
+  background: var(--rdb-data-hover);
+}
+
+.ruled td a:not([class~="bg-primary"]) {
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
