@@ -136,19 +136,19 @@ def main() -> None:
         f"| `{row['host_id']}` | `{row['internal_source_host_id']}` | {row['scientific_name']} | {row['strain']} | {row['model_scope']} | {row['identity_status']} |"
         for row in special
     )
-    OUT_MD.write_text(f"""# ReactEnzDB Host Identity Registry（2026.09.1）
+    OUT_MD.write_text(f"""# ReactEnzDB host identity registry (2026.09.1)
 
-> 数据库写入：`NONE`。旧 QC/mapping artifact 不重命名；新 staging schema 只使用 canonical `host_id`。
+> Database writes: `NONE`. Existing QC and mapping artifacts retain their names. The new staging schema uses only canonical `host_id` values.
 
 | canonical host_id | historical internal ID | Organism | Strain context | Model scope | Status |
 |---|---|---|---|---|---|
 {table}
 
-## 关键边界
+## Identity rules
 
-- `aniger_consensus` 不是当前模型 release 的正式身份；该文件是 ATCC 1015 strain-specific SBML，canonical ID 固定为 `aniger_atcc1015`。
-- iMT1026v3 是 species-consensus model，论文用于 glycerol/methanol 验证的是 X-33，不是 GS115。canonical host context 因此固定为 `kphaffii_x33`。
-- GS115 是 X-33 的亲本关系记录，不是 X-33 的 alias；不能静默互换。
+- The SBML file for this release is specific to strain ATCC 1015. Use `aniger_atcc1015` as its canonical ID and reserve `aniger_consensus` for historical lookup.
+- iMT1026v3 is a species consensus model. The paper used X-33 for glycerol and methanol validation, so the canonical host context is `kphaffii_x33`.
+- GS115 is a parent of X-33. Keep the strain IDs distinct and do not treat GS115 as an alias for X-33.
 """, encoding="utf-8")
     print(json.dumps({"identities": len(rows), "canonical_renames": len(special), "database_writes": "NONE"}, ensure_ascii=False))
 

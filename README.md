@@ -52,7 +52,6 @@ For local development, configure the [runtime inputs](docs/DATA_LAYOUT.md) and c
 | `image_recognition_runtime/` | Optional image recognition adapter and notices |
 | `deploy/` | [Deployment templates](docs/DEPLOYMENT.md) |
 | `tests/`, `schemas/` | Python tests and reference SQL schemas |
-| `experiments/matching/` | Historical development queries, separate from the paper case |
 
 ## Citation and licensing
 

@@ -111,33 +111,33 @@ def main() -> None:
             f"{row['selected_model']} | **{row['panel_role']}** | {row['medium_status']} | "
             f"{row['mapping_status']} | {row['memote_status']} |"
         )
-    OUT_MD.write_text(f"""# ReactEnzDB 30-host current panel（2026.09.1 候选）
+    OUT_MD.write_text(f"""# ReactEnzDB panel of 30 hosts (2026.09.1 candidate)
 
-> 状态：`DISPLAY_LAYER_CANDIDATE_NOT_PUBLISHED`。数据库写入：`NONE`。
+> Status: `DISPLAY_LAYER_CANDIDATE_NOT_PUBLISHED`. Database writes: `NONE`.
 
-## 事实
+## Results
 
-- 30/30 个冻结模型文件已取得并通过 SHA-256 核验。
-- {summary['declared_medium_verified']}/30 已通过来源约束的培养基求解与必需阴性对照。
-- {summary['exact_mapping_available']}/30 具有完整精确反应映射；`iSS884` 只有 6 条严格命中的模型反应，必须标为 limited，不能展示成全模型 coverage。
-- {summary['memote_completed']}/30 在当前统一环境内完成 MEMOTE；此前 5 个超时已通过低并发、放宽外层等待时间解决。
-- staging 运行前后正式数据库 SHA 未变化。
+- All 30 frozen model files were obtained and their SHA-256 checksums verified.
+- {summary['declared_medium_verified']}/30 models passed the source-constrained medium checks and required negative controls.
+- {summary['exact_mapping_available']}/30 models have complete exact mapping results. Only six model reactions in `iSS884` matched strictly. Label its mapping as limited and avoid reporting whole-model coverage.
+- {summary['memote_completed']}/30 models completed MEMOTE in the same environment. Lower concurrency and a longer outer timeout resolved five previous timeouts.
+- The production database hash was identical before and after the staging run.
 
-## 推断
+## Interpretation
 
-- 这 30 个宿主已足以形成分层的“完整展示候选集”，但不能整体称为 validated panel 或 Curated Metabolic Hosts。
-- 当前严格门槛下：{roles.get('CORE_READY_RECOMMENDATION', 0)} 个 Core-ready 建议、{roles.get('EXTENDED_REVIEW_HOST', 0)} 个扩展审查宿主、{roles.get('LIMITED_CANDIDATE', 0)} 个受限候选。
+- The 30 hosts support a tiered candidate display. The evidence does not establish a uniformly validated panel or justify labeling the entire set Curated Metabolic Hosts.
+- Under the current strict criteria, {roles.get('CORE_READY_RECOMMENDATION', 0)} qualify for a core recommendation, {roles.get('EXTENDED_REVIEW_HOST', 0)} require extended review and {roles.get('LIMITED_CANDIDATE', 0)} remain limited candidates.
 
-## 建议
+## Recommendations
 
-- `/hosts` 展示时必须显示 `panel_role`，默认不得把三层合并为同一质量等级。
-- `iCac802` 映射和 5 个 MEMOTE 超时已解决；`iSS884` 在取得作者 cross-reference 前继续保持 limited，并单独复核 iMcBath 与其他低分模型的质量阈值。
-- 旧 `host_24_display_panel_202609.*` 作为历史阶段证据保留，新页面若启用应读取本 30-host 文件。
+- Show `panel_role` on `/hosts` and keep the three quality tiers distinct by default.
+- The `iCac802` mapping issue and five MEMOTE timeouts have been resolved. Keep `iSS884` in the limited tier pending author cross-references. Review the quality thresholds for iMcBath and other low-scoring models separately.
+- Retain `host_24_display_panel_202609.*` as historical evidence. If enabled, the new page should read this 30-host file.
 
-## 未确认许可
+## Pending approvals
 
-- 尚未取得把本候选清单发布为正式 Curated Metabolic Hosts 的人工批准。
-- 模型许可证据已记录，但最终公开再分发仍应进行逐模型人工许可复核。
+- Publication of this candidate list as Curated Metabolic Hosts still requires human approval.
+- The license evidence is recorded. Review each model individually before public redistribution.
 
 | # | host_id | Host / strain | GEM | Panel role | Medium | Mapping | MEMOTE |
 |---:|---|---|---|---|---|---|---|

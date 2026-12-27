@@ -156,7 +156,8 @@ def _build_biopart(
         "pathway_annotations_json": _group_json(general_map, "pathways"),
         "optimum_ph_json": _group_json(general_map, "optimum ph"),
         "optimum_temperature_json": _group_json(general_map, "optimum temperature(ºc)")
-        or _group_json(general_map, "optimum temperature(潞c)"),
+        # Historical source pages also contain the UTF-8 ordinal sign misread as GBK.
+        or _group_json(general_map, "optimum temperature(" + "º".encode("utf-8").decode("gbk") + "c)"),
         "temperature_stability_json": None,
         "ph_stability_json": None,
         "molecular_weight_json": None,

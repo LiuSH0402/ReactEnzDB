@@ -9,7 +9,8 @@ Module._resolveFilename=function(r,p,...a){return original.call(this,r.startsWit
 for(const ext of ['.ts','.tsx']) require.extensions[ext]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,f);
 const lib=require('../src/lib/reactenzdb.ts'),links=require('../src/components/ReactEnz/ExternalDbLink.tsx');
 test('nonempty queries constrain results for every input class',()=>{
-for(const q of ['zz_no_record_20261116','zzzznonexistentzzzz','!!!','中文无结果','123456789012345','CCO','C[C@H](O)C','[Na+]','E99999999','R99999999','REO99999999','Q99999','CHEBI:999999999','EC:99.99.99.99',' ___ ']){
+const noMatchCjkQuery = String.fromCodePoint(0x4e2d, 0x6587, 0x65e0, 0x7ed3, 0x679c);
+for(const q of ['zz_no_record_20261116','zzzznonexistentzzzz','!!!',noMatchCjkQuery,'123456789012345','CCO','C[C@H](O)C','[Na+]','E99999999','R99999999','REO99999999','Q99999','CHEBI:999999999','EC:99.99.99.99',' ___ ']){
 const r=lib.searchReactionsPage({q,limit:1}),e=lib.searchEnzymesPage({q,limit:1});assert.ok(r.total<23598,`${q} reactions ${r.total}`);assert.ok(e.total<159987,`${q} enzymes ${e.total}`)}
 assert.equal(lib.searchReactionsPage({q:'R15461',limit:1}).total,1);assert.equal(lib.searchEnzymesPage({q:'E120987',limit:1}).total,1);
 });

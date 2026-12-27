@@ -17,4 +17,4 @@ The default unit suite covers 31 files. It includes request-context fixtures for
 
 The original mixed test run exposed failures. Six test files are kept outside the default suite. They are accessible with `npm run test:release` and `npm run test:historical`. The release suite contains database-backed and earlier application checks for release integrity, search, browsing and exports. The old UI suite asserts superseded wording, page organization and legacy counts. These two suites have not passed as a group on the new package. A green unit suite alone does not validate deployment.
 
-The code does not include the private runtime databases. The public table checks are independent of a website installation. The recorded S5 case was compared with the published tables without running live predictions. Earlier HTTP and replay check files in this directory document a different snapshot.
+The code does not include the private runtime databases. The public table checks are independent of a website installation. The recorded S5 case was compared with the published tables without running live predictions.
